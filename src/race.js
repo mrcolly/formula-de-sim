@@ -47,6 +47,7 @@ function newCar(id, bot, node, box, reservoir) {
     reservoir,         // technical pit stop points left
     pittedLap: null,
     pits: 0,
+    pitTurns: 0,       // turns started in the pits
     tyresUsed: 0,
     spins: 0,
     finishedTurn: null,
@@ -142,6 +143,7 @@ export class Race {
   // ---------- a turn ----------
 
   playTurn(car) {
+    if (this.inPits(car)) car.pitTurns++;
     if (playPitTurn(this, car)) return;
     if (!car.started && this.start(car)) return;
 

@@ -43,6 +43,14 @@ export function officialRules() {
     pit: 'official',
     pitSpeed: 7,
     longStopFrom: 11,
+    // Leaving the box on 1-10 (official rule): 'half' moves half the black die
+    // (rounded down) in 4th; house rules: 'two' moves 2 squares, 'gear2' rolls
+    // the 2nd gear die and leaves in 2nd.
+    boxExit: 'half',
+    // Fixed pit lane driven with this gear's die instead of pitSpeed squares (0: off).
+    pitDice: 0,
+    // Timed pit stop: turns waited (one more on 11-20).
+    pitWait: 1,
     // Tyres given back: full, or half of the starting tyres (house).
     tyreRefill: 'full',
     // Optional official rule: a reservoir of points to repair other zones at
@@ -58,12 +66,16 @@ export function officialRules() {
 export const HOUSE_RULES = {
   'straight-stop': { straightStop: true },
   'stop-counts-after-corner': { stopCountsAfterCorner: true },
-  'pit-fixed-3': { pit: 'fixed', pitSpeed: 3 },
-  'pit-fixed-4': { pit: 'fixed', pitSpeed: 4 },
-  'pit-fixed-5': { pit: 'fixed', pitSpeed: 5 },
-  'pit-fixed-6': { pit: 'fixed', pitSpeed: 6 },
-  'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
-  'pit-timed': { pit: 'timed' },
+  'pit-fixed-3': { pit: 'fixed', pitSpeed: 3, pitDice: 0 },
+  'pit-fixed-4': { pit: 'fixed', pitSpeed: 4, pitDice: 0 },
+  'pit-fixed-5': { pit: 'fixed', pitSpeed: 5, pitDice: 0 },
+  'pit-fixed-6': { pit: 'fixed', pitSpeed: 6, pitDice: 0 },
+  'pit-fixed-7': { pit: 'fixed', pitSpeed: 7, pitDice: 0 },
+  'pit-gear-3': { pit: 'fixed', pitDice: 3 },
+  'pit-timed': { pit: 'timed', pitWait: 1 },
+  'pit-timed-2': { pit: 'timed', pitWait: 2 },
+  'pit-exit-2': { boxExit: 'two' },
+  'pit-restart-2': { boxExit: 'gear2' },
   'pit-ghost': { pitGhost: true },
   'half-tyres': { tyreRefill: 'half' },
   'technical-pit': { technicalPit: 2 },
@@ -82,7 +94,11 @@ export const HOUSE_RULE_TEXT = {
   'pit-fixed-5': 'pit lane: 5 squares a turn, no dice',
   'pit-fixed-6': 'pit lane: 6 squares a turn, no dice',
   'pit-fixed-7': 'pit lane: 7 squares a turn, no dice',
+  'pit-gear-3': 'pit lane: roll the 3rd gear die each turn (4-8)',
   'pit-timed': 'pit stop: skip a turn (two on 11-20), out at the pit exit',
+  'pit-timed-2': 'pit stop: skip two turns (three on 11-20), out at the pit exit',
+  'pit-exit-2': 'leaving the box on 1-10: always 2 squares (not half the die)',
+  'pit-restart-2': 'leaving the box on 1-10: roll the 2nd gear die, leave in 2nd',
   'pit-ghost': 'cars in the pit lane never block each other',
   'half-tyres': 'a stop gives back half of the starting tyres',
   'technical-pit': 'pit stops also repair, 2 points for the race',

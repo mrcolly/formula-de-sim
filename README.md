@@ -40,7 +40,8 @@ Each race is played on a track drawn at random from the 39 boards, unless
 
 Output, for each scenario: average championship points per race
 (12-9-7-5-4-3-2-1), win rate, average finishing position, retirements (and
-why), pit stops, tyre points spent and spins, by bot. With pit stops it also
+why), average turn of arrival, pit stops, turns spent in the pits per stop,
+tyre points spent and spins, by bot. With pit stops it also
 shows the average position of the cars that pitted, by box.
 
 ## Rules
@@ -86,6 +87,10 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | `stop-counts-after-corner` | the stop at the end of a move from one corner into the next counts |
 | `pit-fixed-3` … `pit-fixed-7` | the move ends on the first pit square, then 3, 4, 5, 6 or 7 squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there for a turn |
 | `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit in 4th |
+| `pit-gear-3` | like the fixed pit lane, but each turn the car rolls the 3rd gear die (4-8 squares) |
+| `pit-timed-2` | like `pit-timed`, with two turns waited (three on 11-20) |
+| `pit-exit-2` | official pits, but leaving the box on 1-10 always moves 2 squares |
+| `pit-restart-2` | official pits, but leaving the box on 1-10 rolls the 2nd gear die and the car leaves in 2nd |
 | `pit-ghost` | with the other pit rules: cars in the pit lane are ghosts, they never block each other (the lane can always be entered, nobody waits behind anybody) |
 | `half-tyres` | a stop gives back only half of the starting tyres |
 | `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |

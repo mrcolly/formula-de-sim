@@ -9,11 +9,15 @@
 //             then exactly pitSpeed squares a turn, no dice. Passing the own
 //             box: tyres back and black die, 11-20 stops the car there a turn.
 //   timed     the move ends on the first pit square, tyres back, the car
-//             waits a turn (two on 11-20) and comes out at the pit exit in 4th.
+//             waits pitWait turns (one more on 11-20) and comes out at the pit
+//             exit in 4th.
+//   Variants: boxExit (how the car leaves its box, official rule), pitDice
+//   (the fixed lane driven with a gear die), pitGhost (no blocking in the lane).
 //
 // A car in the pits is in state 'lane' (driving in the pit lane), 'box'
 // (stopped in its box, official rule) or 'wait' (waiting a turn).
 
+import { DICE } from './dice.js';
 import { EMPTY_PATH } from './path.js';
 
 /** May the car stop this lap? Not on the last lap, once a lap. (The bot decides if it wants to.) */
@@ -49,7 +53,7 @@ export function enterPits(race, car, square) {
     car.stops = 0;
     if (rules.pit === 'timed') {
       refill(race, car);
-      waitTurns(car, isLongStop(race) ? 2 : 1);
+      waitTurns(car, rules.pitWait + (isLongStop(race) ? 1 : 0));
       return;
     }
   }
@@ -91,19 +95,25 @@ export function waitInPits(race, car) {
   car.maxGear = 4;
 }
 
-/** Official rule: black die 1-10 moves half the roll (rounded down) in 4th, 11-20 waits a turn. */
+/**
+ * Official rule: black die 1-10 moves half the roll (rounded down) in 4th,
+ * 11-20 waits a turn. House rules change the move on 1-10 (rules.boxExit).
+ */
 export function leaveBox(race, car) {
+  const { rules } = race;
   const roll = race.blackDie();
   car.gear = Math.min(car.gear, 4);
   car.state = 'lane';
-  if (roll >= race.rules.longStopFrom) {
+  if (roll >= rules.longStopFrom) {
     car.maxGear = 4;
     return;
   }
-  race.forcedMove(car, Math.floor(roll / 2), 4);
+  if (rules.boxExit === 'two') race.forcedMove(car, 2, 4);
+  else if (rules.boxExit === 'gear2') race.forcedMove(car, race.rng.pick(DICE[2]), 2);
+  else race.forcedMove(car, Math.floor(roll / 2), 4);
 }
 
-/** Fixed rule: exactly pitSpeed squares a turn, black die at the own box. */
+/** Fixed rule: exactly pitSpeed squares a turn (or a roll of the pitDice gear die), black die at the own box. */
 export function driveLane(race, car) {
   const { track, rules } = race;
   const slots = track.pitSlots;
@@ -113,7 +123,7 @@ export function driveLane(race, car) {
   const freeIn = (slot) => slots[slot].find((n) => !taken.has(n));
   const start = track.pitSlot[car.node];
   let i = start;
-  let steps = rules.pitSpeed;
+  let steps = rules.pitDice ? race.rng.pick(DICE[rules.pitDice]) : rules.pitSpeed;
   while (steps > 0 && i < last && freeIn(i + 1) !== undefined) {
     car.node = freeIn(++i);
     steps--;

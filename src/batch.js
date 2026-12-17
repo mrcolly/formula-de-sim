@@ -10,7 +10,7 @@ import { listTracks, loadTrack } from './track.js';
 
 export const POINTS = [12, 9, 7, 5, 4, 3, 2, 1];
 
-const emptyStats = () => ({ races: 0, points: 0, wins: 0, positions: 0, finished: 0, out: 0, pits: 0, tyres: 0, spins: 0, outReasons: {} });
+const emptyStats = () => ({ races: 0, points: 0, wins: 0, positions: 0, finished: 0, finishTurns: 0, out: 0, pits: 0, pitTurns: 0, tyres: 0, spins: 0, outReasons: {} });
 
 const loaded = new Map();
 const getTrack = (name) => loaded.get(name) ?? loaded.set(name, loadTrack(name)).get(name);
@@ -44,6 +44,7 @@ function record(batch, track, car, pos) {
   const s = (batch.stats[car.bot.name] ??= emptyStats());
   s.races++;
   s.pits += car.pits;
+  s.pitTurns += car.pitTurns;
   s.tyres += car.tyresUsed;
   s.spins += car.spins;
   if (car.state === 'out') {
@@ -53,6 +54,7 @@ function record(batch, track, car, pos) {
   }
   s.points += POINTS[pos] ?? 0;
   s.positions += pos + 1;
+  s.finishTurns += car.finishedTurn;
   s.finished++;
   if (pos === 0) s.wins++;
   if (car.pits && car.box !== null) (batch.byBox[track.pit.indexOf(car.box) + 1] ??= []).push(pos + 1);

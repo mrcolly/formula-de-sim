@@ -68,7 +68,9 @@ const COLUMNS = [
   ['wins%', 6, (s) => percent(s.wins, s.races).toFixed(1)],
   ['pos', 5, (s) => (s.finished ? (s.positions / s.finished).toFixed(2) : '-')],
   ['out%', 5, (s) => percent(s.out, s.races).toFixed(1)],
+  ['turn', 5, (s) => (s.finished ? (s.finishTurns / s.finished).toFixed(1) : '-')],
   ['pits', 5, (s) => (s.pits / s.races).toFixed(2)],
+  ['pitT', 5, (s) => (s.pits ? (s.pitTurns / s.pits).toFixed(1) : '-')],
   ['tyres', 5, (s) => (s.tyres / s.races).toFixed(1)],
   ['spins', 5, (s) => (s.spins / s.races).toFixed(2)],
 ];

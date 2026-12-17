@@ -116,6 +116,57 @@ test('official pits: leaving the box moves half the black die, rounded down', ()
   }
 });
 
+test('pit-exit-2: leaving the box on 1-10 always moves 2 squares', () => {
+  for (const roll of [1, 6, 10]) {
+    const race = makeRace(['pit-exit-2']);
+    const car = race.cars[0];
+    place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 }); // stopped this lap
+    race.blackDie = () => roll;
+    leaveBox(race, car);
+    assert.equal(portugal.pit.indexOf(car.node), 4, `roll ${roll}`);
+  }
+});
+
+test('pit-restart-2: leaving the box on 1-10 rolls the 2nd gear die and leaves in 2nd', () => {
+  const moved = new Set();
+  for (let seed = 1; seed <= 30; seed++) {
+    const race = new Race(portugal, buildRules(['pit-restart-2']), [new SimpleBot()], createRng(seed));
+    const car = race.cars[0];
+    place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 }); // stopped this lap
+    race.blackDie = () => 5;
+    leaveBox(race, car);
+    assert.equal(car.gear, 2);
+    moved.add(portugal.pit.indexOf(car.node) - 2);
+  }
+  assert.deepEqual([...moved].sort(), [2, 3, 4]);
+});
+
+test('pit-gear-3: the pit lane is driven with the 3rd gear die', () => {
+  const moved = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const race = new Race(portugal, buildRules(['pit-gear-3']), [new SimpleBot()], createRng(seed));
+    const car = race.cars[0];
+    place(car, portugal.pit[0], { state: 'lane', gear: 4, pittedLap: 0 });
+    driveLane(race, car);
+    moved.add(portugal.pit.indexOf(car.node));
+  }
+  assert.deepEqual([...moved].sort((a, b) => a - b), [4, 5, 6, 7, 8]);
+});
+
+test('pit-timed-2: two turns waited, three on 11-20', () => {
+  for (const [roll, turns] of [[5, 2], [15, 3]]) {
+    const race = makeRace(['pit-timed-2']);
+    const car = race.cars[0];
+    place(car, portugal.pit[0], { state: 'track', gear: 4 });
+    race.blackDie = () => roll;
+    enterPits(race, car, portugal.pit[0]);
+    for (let t = 1; t < turns; t++) { race.playTurn(car); assert.equal(car.state, 'wait'); }
+    race.playTurn(car);
+    assert.equal(car.state, 'track');
+    assert.equal(car.pitTurns, turns);
+  }
+});
+
 test('official pits: 11-20 on the black die keeps the car in its box for the turn', () => {
   const race = makeRace();
   const car = race.cars[0];
