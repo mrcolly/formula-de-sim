@@ -8,6 +8,7 @@ import { createRng } from '../src/dice.js';
 import { Race } from '../src/race.js';
 import { buildRules, officialRules } from '../src/rules.js';
 import { listTracks, loadTrack } from '../src/track.js';
+import { spins, stopCost, tyreLoss } from '../src/wear.js';
 
 test('every track loads with a lap, corners, a grid and one lane per straight square', () => {
   for (const name of listTracks()) {
@@ -75,25 +76,25 @@ test('overshooting a 1-stop corner costs one tyre per square, the last tyre mean
   const curve = track.curves.find((c) => c.stops === 1);
   // a path that crossed the corner, last inside at step 3, ending at step 5 on a straight
   const end = track.grid[0];
-  const path = [0, curve.idx, 2, 3];
-  assert.equal(race.tyreLoss(car, end, path, 5), 2);
-  assert.equal(race.spins(2, 6), false);
+  const path = { markers: 0, corners: [{ curve: curve.idx, first: 2, last: 3 }] };
+  assert.equal(tyreLoss(race, car, end, path, 5), 2);
+  assert.equal(spins(2, 6), false);
   car.wear.tyres = 2;
-  assert.equal(race.spins(race.tyreLoss(car, end, path, 5), car.wear.tyres), true);
+  assert.equal(spins(tyreLoss(race, car, end, path, 5), car.wear.tyres), true);
   car.wear.tyres = 1;
-  assert.equal(race.tyreLoss(car, end, path, 5), null);
+  assert.equal(tyreLoss(race, car, end, path, 5), null);
   car.wear.tyres = 0;
-  assert.equal(race.tyreLoss(car, end, path, 4), 1); // one square over with no tyres: spin
-  assert.equal(race.tyreLoss(car, end, path, 5), null);
+  assert.equal(tyreLoss(race, car, end, path, 4), 1); // one square over with no tyres: spin
+  assert.equal(tyreLoss(race, car, end, path, 5), null);
 });
 
 test('a blocked car pays brakes, then tyres, and is out from 7 squares', () => {
   const race = new Race(loadTrack('portugal'), buildRules(), [new SimpleBot()], createRng(1));
   const car = race.cars[0];
   car.gear = 4;
-  assert.deepEqual(race.stopCost(car, 4, 10, 8, 8), { brakes: 2, tyres: 0 });
-  assert.deepEqual(race.stopCost(car, 4, 10, 5, 5), { brakes: 3, tyres: 2 });
-  assert.equal(race.stopCost(car, 4, 12, 5, 5), null);
-  assert.deepEqual(race.stopCost(car, 4, 10, 7, 8), { brakes: 3, tyres: 0 }); // braking by choice
-  assert.equal(race.stopCost(car, 4, 10, 6, 8), null); // only 3 brake points
+  assert.deepEqual(stopCost(race, car, 4, 10, 8, 8), { brakes: 2, tyres: 0 });
+  assert.deepEqual(stopCost(race, car, 4, 10, 5, 5), { brakes: 3, tyres: 2 });
+  assert.equal(stopCost(race, car, 4, 12, 5, 5), null);
+  assert.deepEqual(stopCost(race, car, 4, 10, 7, 8), { brakes: 3, tyres: 0 }); // braking by choice
+  assert.equal(stopCost(race, car, 4, 10, 6, 8), null); // only 3 brake points
 });

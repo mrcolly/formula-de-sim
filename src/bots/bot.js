@@ -8,18 +8,20 @@
 //   chooseSlipstream(race, car, gear, move, options)   do I take the slipstream?
 //   repairOrder(car)                                   zones to repair first at a technical pit stop
 //
-// This class answers them with a simple expected-value search: it scores
-// every square it could end on (see score()) and picks the gear with the best
+// This class answers them with an expected-value search: it scores every
+// square it could end on (see score()) and picks the gear with the best
 // average score over the die faces. Subclasses usually just change the
 // options; a bot with a different idea can override any of the methods.
 //
-// Useful things on `race`: race.track (squares, curves, pit lane),
-// race.rules, race.gain(car, square), race.tyreLoss(car, square, path, squares),
-// race.stopCost(...), race.carsAround(car, square), race.gearRange(car)
-// and the car object (node, gear, wear, setup, curve, stops, laps, pits...).
+// Useful things: race.track (squares, curves, pit lane), race.rules,
+// race.gain(car, square), race.carsAround(car, square), race.gearRange(car),
+// tyreLoss() and stopCost() from src/wear.js, and the car object (node, gear,
+// wear, setup, curve, stops, laps, pits...). `moves` comes from findMoves() in
+// src/movement.js.
 
 import { AVG, FACES } from '../dice.js';
 import { canAfford, downshiftCost } from '../rules.js';
+import { spins, stopCost, tyreLoss } from '../wear.js';
 
 export const OUT = -10000;
 const LOSE_LAST = 300; // value of a point that is the last one in its zone (losing it puts the car out)
@@ -50,6 +52,7 @@ export class Bot {
     return false;
   }
 
+  /** The gear with the best average score over its die faces. */
   chooseGear(race, car, moves) {
     const [min, max] = race.gearRange(car);
     let best = null;
@@ -64,37 +67,44 @@ export class Bot {
   }
 
   /**
-   * Best square for a roll, braking if it helps.
-   * Returns { end, path, squares, brakes, tyres, value } or null if the car cannot stop anywhere.
+   * Best square for a roll: the whole roll if possible, else braking as little
+   * as needed. Returns { end, path, squares, brakes, tyres, value }, or null if
+   * the car cannot stop anywhere.
    */
   chooseMove(race, car, gear, roll, moves, { brakes: mayBrake = true } = {}) {
-    const cost = car.spun ? {} : downshiftCost(car.gear, gear) ?? {};
-    const wantPit = moves.wantPit;
-    moves.best ??= new Map();
+    const base = { gear, cost: car.spun ? {} : downshiftCost(car.gear, gear) ?? {}, wantPit: moves.wantPit, cache: moves };
     let best = null;
-    for (const [end, [k, path]] of moves.early) {
-      if (k > roll) continue;
-      const value = this.score(race, car, { end, path, squares: k, gear, cost, brakes: 0, tyres: 0, wantPit, cache: moves });
-      if (!best || value > best.value) best = { end, path, squares: k, brakes: 0, tyres: 0, value };
+    const consider = (move) => { if (move && (!best || move.value > best.value)) best = move; };
+
+    // moves that end early (own box, pit entry)
+    for (const [end, { squares, path }] of moves.early) {
+      if (squares > roll) continue;
+      const move = { end, path, squares, brakes: 0, tyres: 0 };
+      consider({ ...move, value: this.score(race, car, { ...base, ...move }) });
     }
+    // the whole roll, then one square less at a time
     for (let squares = Math.min(roll, moves.reach); squares >= 1; squares--) {
-      const stop = race.stopCost(car, gear, roll, squares, moves.reach);
+      const stop = stopCost(race, car, gear, roll, squares, moves.reach);
       if (!stop || (!mayBrake && stop.brakes)) break;
-      // the best square at this distance, for this gear and stop cost
-      const key = ((squares * 8 + gear) * 32 + stop.brakes) * 32 + stop.tyres;
-      let level = moves.best.get(key);
-      if (level === undefined) {
-        level = null;
-        for (const [end, path] of moves.layers[squares]) {
-          const value = this.score(race, car, { end, path, squares, gear, cost, ...stop, wantPit, cache: moves });
-          if (!level || value > level.value) level = { end, path, squares, ...stop, value };
-        }
-        moves.best.set(key, level);
-      }
-      if (level && (!best || level.value > best.value)) best = level;
+      consider(this.bestAt(race, car, base, squares, stop, moves));
       if (best && best.value > 0) break; // good enough without braking more
     }
     return best;
+  }
+
+  /** Best square at exactly `squares` squares, for this gear and stop cost (cached for the turn). */
+  bestAt(race, car, base, squares, stop, moves) {
+    moves.best ??= new Map();
+    const key = `${squares} ${base.gear} ${stop.brakes} ${stop.tyres}`;
+    if (!moves.best.has(key)) {
+      let best = null;
+      for (const [end, path] of moves.byDistance[squares]) {
+        const value = this.score(race, car, { ...base, end, path, squares, ...stop });
+        if (!best || value > best.value) best = { end, path, squares, ...stop, value };
+      }
+      moves.best.set(key, best);
+    }
+    return moves.best.get(key);
   }
 
   /** Take the best slipstream option if it beats stopping where we are. */
@@ -113,17 +123,21 @@ export class Bot {
     return ['engine', 'body', 'handling', 'gearbox', 'brakes'].sort((a, b) => car.wear[a] - car.wear[b]);
   }
 
-  /** How good it is to end the move on `end`. */
+  /**
+   * How good it is to end the move on `end`, in squares: squares gained and
+   * the speed of the gear, minus the wear points spent and the risks (damage
+   * now, not being able to stop where needed next turn).
+   */
   score(race, car, { end, path, squares, gear, cost, brakes, tyres = 0, wantPit, cache }) {
     const { track, rules } = race;
-    const loss = race.tyreLoss(car, end, path, squares);
+    const loss = tyreLoss(race, car, end, path, squares);
     if (loss === null) return OUT;
 
     const wear = { ...car.wear };
     for (const [part, points] of Object.entries(cost)) wear[part] -= points;
     wear.brakes -= brakes;
     wear.tyres -= tyres;
-    const spin = race.spins(loss, wear.tyres);
+    const spin = spins(loss, wear.tyres);
     wear.tyres = Math.max(0, wear.tyres - loss);
     const nextGear = spin ? 1 : gear;
 
@@ -135,19 +149,21 @@ export class Bot {
     value -= this.wearCost(car, 'engine', cost.engine ?? 0);
     value -= this.engineRisk(gear, wear.engine);
     value -= this.damageRisk(race, car, end, path, wear);
-    const stopsAfter = race.stopsAfter(car, end);
-    if (cache) {
-      // same square, gear and wear: same risk (saves most of the time)
-      const key = ((((end * 8 + nextGear) * 4 + stopsAfter) * 16 + wear.tyres) * 8 + wear.brakes) * 4 + (wear.gearbox > 0 ? 2 : 0) + (wear.engine > 0 ? 1 : 0);
-      cache.risks ??= new Map();
-      let risk = cache.risks.get(key);
-      if (risk === undefined) cache.risks.set(key, risk = this.nextTurnRisk(race, car, end, nextGear, wear, stopsAfter));
-      value -= risk;
-    } else value -= this.nextTurnRisk(race, car, end, nextGear, wear, stopsAfter);
+    value -= this.cachedNextTurnRisk(race, car, end, nextGear, wear, cache);
     if (wantPit && track.isPit(end)) value += 500;
     else if (wantPit && this.passesPitEntry(race, car, end)) value -= 200; // rather wait behind
     if (rules.pit === 'official' && end === car.box) value += 5; // the box stop ends the move early
     return value;
+  }
+
+  /** nextTurnRisk(), cached for the turn: the same square, gear and wear give the same risk. */
+  cachedNextTurnRisk(race, car, end, gear, wear, cache) {
+    const stopsAfter = race.stopsAfter(car, end);
+    if (!cache) return this.nextTurnRisk(race, car, end, gear, wear, stopsAfter);
+    const key = `${end} ${gear} ${stopsAfter} ${wear.tyres} ${wear.brakes} ${wear.gearbox > 0} ${wear.engine > 0}`;
+    cache.risks ??= new Map();
+    if (!cache.risks.has(key)) cache.risks.set(key, this.nextTurnRisk(race, car, end, gear, wear, stopsAfter));
+    return cache.risks.get(key);
   }
 
   /** Would moving to `end` take the car past the pit entry without entering? */
@@ -185,8 +201,8 @@ export class Bot {
   damageRisk(race, car, end, path, wear) {
     const { rules } = race;
     let risk = 0;
-    if (rules.damageMarkers && path[0]) {
-      risk += path[0] * (rules.handlingMax / 20) * this.pointCost('handling', wear.handling);
+    if (rules.damageMarkers && path.markers) {
+      risk += path.markers * (rules.handlingMax / 20) * this.pointCost('handling', wear.handling);
     }
     if (rules.collisions) {
       const around = race.carsAround(car, end).length;
@@ -196,27 +212,15 @@ export class Bot {
   }
 
   /**
-   * Expected cost of the next turn's obligation: stopping again in this corner,
-   * stopping on the straight after it, or stopping in the next corner.
-   * Assumes the safest next gear (with its downshift cost).
+   * Expected cost of next turn's obligation (see nextStop()), with the safest
+   * next gear: for every face of its die, the squares too many cost tyres (or
+   * put the car out) and the braking costs brakes.
    */
   nextTurnRisk(race, car, end, gear, wear, stopsAfter) {
     const { track, rules } = race;
-    const curve = track.curveAt(end);
-    let room;
-    let tyresCanPay;
-    if (curve && stopsAfter < curve.stops) {
-      room = track.roomIn[end];
-      tyresCanPay = curve.stops - stopsAfter === 1;
-    } else if (curve && rules.straightStop && curve.straightAfter) {
-      room = track.roomStraight[end];
-      tyresCanPay = true;
-    } else {
-      const ahead = track.ahead[end];
-      if (!ahead || ahead.room > 30) return 0;
-      room = ahead.curve.stops > 1 ? ahead.roomFirst : ahead.room;
-      tyresCanPay = ahead.curve.stops === 1;
-    }
+    const stop = this.nextStop(track, rules, end, stopsAfter);
+    if (!stop) return 0;
+    const { room, tyresCanPay } = stop;
 
     const maxGear = track.isPit(end) ? 4 : 6;
     let best = Infinity;
@@ -238,5 +242,24 @@ export class Bot {
       best = Math.min(best, risk);
     }
     return best === Infinity ? -OUT / 2 : best;
+  }
+
+  /**
+   * Where the car must stop next turn: again in this corner, on the straight
+   * after it (house rule) or in the next corner. Returns { room, tyresCanPay }:
+   * how far it can go and still stop there, and whether going too far costs
+   * tyres (one stop short) or puts it out. Null if no stop is near.
+   */
+  nextStop(track, rules, end, stopsAfter) {
+    const curve = track.curveAt(end);
+    if (curve && stopsAfter < curve.stops) {
+      return { room: track.roomIn[end], tyresCanPay: curve.stops - stopsAfter === 1 };
+    }
+    if (curve && rules.straightStop && curve.straightAfter) {
+      return { room: track.roomStraight[end], tyresCanPay: true };
+    }
+    const ahead = track.ahead[end];
+    if (!ahead || ahead.room > 30) return null;
+    return { room: ahead.curve.stops > 1 ? ahead.roomFirst : ahead.room, tyresCanPay: ahead.curve.stops === 1 };
   }
 }

@@ -35,7 +35,7 @@ edition) and the **house rules**, each a named set of changes on top of them.
 Scenarios in `src/config.js` combine house rules; `--house` picks them on the
 command line.
 
-Official rules modelled (`src/race.js`):
+Official rules modelled:
 
 - start: black die, 1 stalls the car for a turn, 20 jumps it 4 squares
 - gears 1-6 with their dice, one gear up per turn; skipping gears down costs
@@ -75,6 +75,21 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |
 
 Add your own: a name and the settings it changes.
+
+### Where the code is
+
+| file | what |
+| --- | --- |
+| `src/race.js` | a race: turn order, a car's turn, end of a move (corners, spins, damage, collisions, slipstream) |
+| `src/movement.js` | where a car can go this turn (search square by square) |
+| `src/lanes.js` | lane changes in a move |
+| `src/path.js` | what a move crossed: corners and damage markers |
+| `src/wear.js` | brakes and tyres paid at the end of a move |
+| `src/pits.js` | pit stops, official and house rules |
+| `src/rules.js` | the official rules as settings, and the house rules |
+| `src/track.js` | loads a board: links, lanes, corners, positions along the lap |
+| `src/bots/` | the players |
+| `src/simulate.js`, `src/batch.js` | the command line and the races in parallel |
 
 ## Cars
 

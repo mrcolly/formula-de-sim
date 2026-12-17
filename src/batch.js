@@ -29,43 +29,41 @@ export function runBatch({ track: tracks, houseRules, overrides, field, races, s
   const names = trackNames(tracks);
   const rules = buildRules(houseRules, overrides);
   const rng = createRng(seed);
-  const stats = {};
-  const byBox = {};
-  let turns = 0;
+  const batch = { stats: {}, byBox: {}, turns: 0, races };
   for (let i = 0; i < races; i++) {
     const track = getTrack(rng.pick(names));
     const race = new Race(track, rules, rng.shuffle(FIELDS[field](rng)), rng);
-    const result = race.run();
-    turns += race.turn;
-    result.forEach((car, pos) => {
-      const s = (stats[car.bot.name] ??= emptyStats());
-      s.races++;
-      s.pits += car.pits;
-      s.tyres += car.tyresUsed;
-      s.spins += car.spins;
-      if (car.state === 'out') {
-        s.out++;
-        s.outReasons[car.outReason] = (s.outReasons[car.outReason] ?? 0) + 1;
-        return;
-      }
-      s.points += POINTS[pos] ?? 0;
-      s.positions += pos + 1;
-      s.finished++;
-      if (pos === 0) s.wins++;
-      if (car.pits && car.box !== null) (byBox[track.pit.indexOf(car.box) + 1] ??= []).push(pos + 1);
-    });
+    race.run().forEach((car, pos) => record(batch, track, car, pos));
+    batch.turns += race.turn;
   }
-  return { stats, byBox, turns, races };
+  return batch;
+}
+
+/** Adds one car's race to the stats of its bot. */
+function record(batch, track, car, pos) {
+  const s = (batch.stats[car.bot.name] ??= emptyStats());
+  s.races++;
+  s.pits += car.pits;
+  s.tyres += car.tyresUsed;
+  s.spins += car.spins;
+  if (car.state === 'out') {
+    s.out++;
+    s.outReasons[car.outReason] = (s.outReasons[car.outReason] ?? 0) + 1;
+    return;
+  }
+  s.points += POINTS[pos] ?? 0;
+  s.positions += pos + 1;
+  s.finished++;
+  if (pos === 0) s.wins++;
+  if (car.pits && car.box !== null) (batch.byBox[track.pit.indexOf(car.box) + 1] ??= []).push(pos + 1);
 }
 
 /** Adds batch `b` into `a`. */
 export function mergeBatches(a, b) {
   for (const [name, s] of Object.entries(b.stats)) {
     const t = (a.stats[name] ??= emptyStats());
-    for (const key of Object.keys(s)) {
-      if (key === 'outReasons') for (const [r, n] of Object.entries(s.outReasons)) t.outReasons[r] = (t.outReasons[r] ?? 0) + n;
-      else t[key] += s[key];
-    }
+    for (const key of Object.keys(s)) if (key !== 'outReasons') t[key] += s[key];
+    for (const [reason, n] of Object.entries(s.outReasons)) t.outReasons[reason] = (t.outReasons[reason] ?? 0) + n;
   }
   for (const [box, list] of Object.entries(b.byBox)) (a.byBox[box] ??= []).push(...list);
   a.turns += b.turns;

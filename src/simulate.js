@@ -58,21 +58,47 @@ async function simulate(batch, workers) {
   return results.reduce(mergeBatches, { stats: {}, byBox: {}, turns: 0, races: 0 });
 }
 
+const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+const percent = (n, of) => (100 * n) / of;
+
+// The columns of the results table: header, width, value for a bot's stats.
+const COLUMNS = [
+  ['points', 6, (s) => (s.points / s.races).toFixed(2)],
+  ['wins%', 6, (s) => percent(s.wins, s.races).toFixed(1)],
+  ['pos', 5, (s) => (s.finished ? (s.positions / s.finished).toFixed(2) : '-')],
+  ['out%', 5, (s) => percent(s.out, s.races).toFixed(1)],
+  ['pits', 5, (s) => (s.pits / s.races).toFixed(2)],
+  ['tyres', 5, (s) => (s.tyres / s.races).toFixed(1)],
+  ['spins', 5, (s) => (s.spins / s.races).toFixed(2)],
+];
+
+function outReasons(s) {
+  return Object.entries(s.outReasons).sort((a, b) => b[1] - a[1])
+    .map(([reason, n]) => `${reason} ${percent(n, s.races).toFixed(0)}%`).join(', ');
+}
+
 function print(name, { stats, byBox, turns, races }, seconds) {
-  const col = (value, width) => String(value).padStart(width);
   console.log(`== ${name}  (${(turns / races).toFixed(1)} turns per race, ${seconds.toFixed(0)}s)`);
-  console.log(`   ${'bot'.padEnd(40)} ${col('points', 6)} ${col('wins%', 6)} ${col('pos', 5)} ${col('out%', 5)} ${col('pits', 5)} ${col('tyres', 5)} ${col('spins', 5)}  out because`);
-  for (const [bot, s] of Object.entries(stats).sort((a, b) => b[1].points / b[1].races - a[1].points / a[1].races)) {
-    const n = s.races;
-    const reasons = Object.entries(s.outReasons).sort((a, b) => b[1] - a[1]).map(([r, c]) => `${r} ${(100 * c / n).toFixed(0)}%`).join(', ');
-    console.log(`   ${bot.padEnd(40)} ${col((s.points / n).toFixed(2), 6)} ${col((100 * s.wins / n).toFixed(1), 6)} `
-      + `${col(s.finished ? (s.positions / s.finished).toFixed(2) : '-', 5)} ${col((100 * s.out / n).toFixed(1), 5)} `
-      + `${col((s.pits / n).toFixed(2), 5)} ${col((s.tyres / n).toFixed(1), 5)} ${col((s.spins / n).toFixed(2), 5)}  ${reasons}`);
+  const header = COLUMNS.map(([title, width]) => title.padStart(width)).join(' ');
+  console.log(`   ${'bot'.padEnd(40)} ${header}  out because`);
+  const byPoints = Object.entries(stats).sort(([, a], [, b]) => b.points / b.races - a.points / a.races);
+  for (const [bot, s] of byPoints) {
+    const row = COLUMNS.map(([, width, value]) => String(value(s)).padStart(width)).join(' ');
+    console.log(`   ${bot.padEnd(40)} ${row}  ${outReasons(s)}`);
   }
-  const boxes = Object.entries(byBox).sort((a, b) => a[0] - b[0])
-    .map(([box, l]) => `${box}:${(l.reduce((a, b) => a + b, 0) / l.length).toFixed(1)}`);
+  const boxes = Object.entries(byBox).sort((a, b) => a[0] - b[0]).map(([box, list]) => `${box}:${average(list).toFixed(1)}`);
   if (boxes.length) console.log(`   average position of cars that pitted, by box (pit lane square): ${boxes.join('  ')}`);
   console.log();
+}
+
+/** The scenarios to play: --house gives one, else --scenarios names them (all by default). */
+function pickScenarios(args) {
+  if (args.house) return { [`house rules: ${args.house.join(', ') || 'none'}`]: args.house };
+  const names = args.scenarios ?? Object.keys(SCENARIOS);
+  return Object.fromEntries(names.map((name) => {
+    if (!SCENARIOS[name]) throw new Error(`Unknown scenario "${name}". Available: ${Object.keys(SCENARIOS).join(' | ')}`);
+    return [name, SCENARIOS[name]];
+  }));
 }
 
 async function main() {
@@ -81,11 +107,7 @@ async function main() {
   if (!FIELDS[args.field]) throw new Error(`Unknown field "${args.field}". Available: ${Object.keys(FIELDS).join(', ')}`);
   const names = trackNames(args.track);
   names.forEach((name) => loadTrack(name)); // fails early on a wrong name
-  const scenarios = args.house ? { [`house rules: ${args.house.join(', ') || 'none'}`]: args.house }
-    : Object.fromEntries((args.scenarios ?? Object.keys(SCENARIOS)).map((name) => {
-      if (!SCENARIOS[name]) throw new Error(`Unknown scenario "${name}". Available: ${Object.keys(SCENARIOS).join(' | ')}`);
-      return [name, SCENARIOS[name]];
-    }));
+  const scenarios = pickScenarios(args);
   const where = names.length === 1 ? names[0] : `${names.length === listTracks().length ? 'random tracks' : names.join(', ')}`;
   console.log(`${where} | ${args.laps} laps, ${args.races} races per scenario, field "${args.field}", ${args.workers} threads\n`);
   for (const [name, houseRules] of Object.entries(scenarios)) {
