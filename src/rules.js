@@ -27,35 +27,37 @@ export function officialRules() {
     handlingMax: 4,
     // Engine: a 20 in 5th or 30 in 6th; every car in 5th/6th rolls, 1-4 loses a point.
     engineMax: 4,
+    // House rule (off): after the roll, 1 engine point moves the car as many
+    // more squares as its gear (3 in 3rd), as part of the same move.
+    engineBoost: false,
     // Slipstream from 4th gear behind a car not faster: 3 extra squares.
     slipstream: true,
     slipstreamFromGear: 4,
     // Pit stops:
-    //   official: free speed into the lane, tyres back on entering, the move
-    //             ends at the own box; next turn black die: 1-10 move half the
-    //             roll (rounded down) in 4th, 11-20 wait a turn; max 4th in the lane
+    //   official: free speed into the lane, the move ends at the own box, tyres
+    //             back; next turn a fast stop (black die: 1-10 move half the
+    //             roll, 11-20 wait the turn) or a slow stop (wait the turn,
+    //             repair up to technicalPit points per race); restart in at
+    //             most boxExitGear; max 4th in the lane
     //   fixed:    (house) the move ends on the first pit square, then exactly
-    //             pitSpeed squares per turn without dice; tyres back and black
-    //             die at the own box, 11-20 stops there and skips a turn
+    //             pitSpeed squares per turn without dice to the own box, a
+    //             fast or slow stop there (fast on 1-10: pitSpeed squares),
+    //             then pitSpeed squares a turn to the exit
     //   timed:    (house) the move ends on the first pit square, tyres back,
-    //             skip a turn (two on 11-20), then start from the pit exit in 4th
+    //             skip pitWait turns (one more on 11-20), then start from the
+    //             pit exit
     //   none:     no pit stops
     pit: 'official',
     pitSpeed: 7,
     longStopFrom: 11,
-    // Leaving the box on 1-10 (official rule): 'half' moves half the black die
-    // (rounded down) in 4th; house rules: 'two' moves 2 squares, 'gear2' rolls
-    // the 2nd gear die and leaves in 2nd.
-    boxExit: 'half',
-    // Fixed pit lane driven with this gear's die instead of pitSpeed squares (0: off).
-    pitDice: 0,
+    // Highest gear for the restart after a pit stop (house rules: 2nd or 3rd).
+    boxExitGear: 4,
     // Timed pit stop: turns waited (one more on 11-20).
     pitWait: 1,
     // Tyres given back: full, or half of the starting tyres (house).
     tyreRefill: 'full',
-    // Optional official rule: a reservoir of points to repair other zones at
-    // pit stops during the race (0 = off; the rulebook uses 2).
-    technicalPit: 0,
+    // Slow stops: points of other zones repaired in the race (see pits.js).
+    technicalPit: 2,
     // House rule (off): cars in the pit lane are ghosts, they never block each
     // other (the pit lane can always be entered, nobody waits behind anybody).
     pitGhost: false,
@@ -66,21 +68,21 @@ export function officialRules() {
 export const HOUSE_RULES = {
   'straight-stop': { straightStop: true },
   'stop-counts-after-corner': { stopCountsAfterCorner: true },
-  'pit-fixed-3': { pit: 'fixed', pitSpeed: 3, pitDice: 0 },
-  'pit-fixed-4': { pit: 'fixed', pitSpeed: 4, pitDice: 0 },
-  'pit-fixed-5': { pit: 'fixed', pitSpeed: 5, pitDice: 0 },
-  'pit-fixed-6': { pit: 'fixed', pitSpeed: 6, pitDice: 0 },
-  'pit-fixed-7': { pit: 'fixed', pitSpeed: 7, pitDice: 0 },
-  'pit-gear-3': { pit: 'fixed', pitDice: 3 },
+  'pit-fixed-3': { pit: 'fixed', pitSpeed: 3 },
+  'pit-fixed-4': { pit: 'fixed', pitSpeed: 4 },
+  'pit-fixed-5': { pit: 'fixed', pitSpeed: 5 },
+  'pit-fixed-6': { pit: 'fixed', pitSpeed: 6 },
+  'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
   'pit-timed': { pit: 'timed', pitWait: 1 },
   'pit-timed-2': { pit: 'timed', pitWait: 2 },
-  'pit-exit-2': { boxExit: 'two' },
-  'pit-restart-2': { boxExit: 'gear2' },
+  'pit-restart-2': { boxExitGear: 2 },
+  'pit-restart-3': { boxExitGear: 3 },
   'pit-ghost': { pitGhost: true },
   'half-tyres': { tyreRefill: 'half' },
-  'technical-pit': { technicalPit: 2 },
+  'no-repairs': { technicalPit: 0 },
   'no-pits': { pit: 'none' },
   'two-laps': { laps: 2 },
+  'engine-boost': { engineBoost: true },
   'no-slipstream': { slipstream: false },
   'no-collisions': { collisions: false, damageMarkers: false },
 };
@@ -94,16 +96,16 @@ export const HOUSE_RULE_TEXT = {
   'pit-fixed-5': 'pit lane: 5 squares a turn, no dice',
   'pit-fixed-6': 'pit lane: 6 squares a turn, no dice',
   'pit-fixed-7': 'pit lane: 7 squares a turn, no dice',
-  'pit-gear-3': 'pit lane: roll the 3rd gear die each turn (4-8)',
   'pit-timed': 'pit stop: skip a turn (two on 11-20), out at the pit exit',
   'pit-timed-2': 'pit stop: skip two turns (three on 11-20), out at the pit exit',
-  'pit-exit-2': 'leaving the box on 1-10: always 2 squares (not half the die)',
-  'pit-restart-2': 'leaving the box on 1-10: roll the 2nd gear die, leave in 2nd',
+  'pit-restart-2': 'restart after a pit stop in 2nd gear at most (not 4th)',
+  'pit-restart-3': 'restart after a pit stop in 3rd gear at most (not 4th)',
   'pit-ghost': 'cars in the pit lane never block each other',
   'half-tyres': 'a stop gives back half of the starting tyres',
-  'technical-pit': 'pit stops also repair, 2 points for the race',
+  'no-repairs': 'no slow stops: pit stops never repair other zones',
   'no-pits': 'no pit stops',
   'two-laps': '2 laps instead of 3',
+  'engine-boost': 'after the roll, 1 engine point for as many more squares as the gear',
   'no-slipstream': 'no slipstream',
   'no-collisions': 'no collisions and no damage markers',
 };

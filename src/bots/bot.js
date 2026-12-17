@@ -5,8 +5,10 @@
 //   wantsPit(race, car)                                do I want to stop this lap?
 //   chooseGear(race, car, moves)                       which gear do I pick?
 //   chooseMove(race, car, gear, roll, moves)           where do I end with this roll?
+//   chooseOutcome(race, car, gear, roll, moves)        the same, or with an engine boost (house rule)
 //   chooseSlipstream(race, car, gear, move, options)   do I take the slipstream?
-//   repairOrder(car)                                   zones to repair first at a technical pit stop
+//   wantsSlowStop(race, car)                           slow stop (repairs) rather than fast?
+//   repairOrder(car)                                   zones to repair first at a slow stop
 //
 // This class answers them with an expected-value search: it scores every
 // square it could end on (see score()) and picks the gear with the best
@@ -24,6 +26,7 @@ import { canAfford, downshiftCost } from '../rules.js';
 import { spins, stopCost, tyreLoss } from '../wear.js';
 
 export const OUT = -10000;
+const FAST_STOP_GAIN = 8; // squares a fast stop gains over a slow one, on average
 const LOSE_LAST = 300; // value of a point that is the last one in its zone (losing it puts the car out)
 
 export class Bot {
@@ -60,7 +63,7 @@ export class Bot {
       const cost = car.spun ? {} : downshiftCost(car.gear, gear);
       if (!cost || !canAfford(car.wear, cost)) continue;
       let expected = 0;
-      for (const [face, p] of FACES[gear]) expected += p * (this.chooseMove(race, car, gear, face, moves)?.value ?? OUT);
+      for (const [face, p] of FACES[gear]) expected += p * (this.chooseOutcome(race, car, gear, face, moves)?.value ?? OUT);
       if (!best || expected > best.expected) best = { gear, expected };
     }
     return best ? best.gear : Math.max(1, car.gear - 1);
@@ -92,6 +95,20 @@ export class Bot {
     return best;
   }
 
+  /**
+   * The move for a roll, and with the engine-boost house rule the move with
+   * `gear` more squares for an engine point, if that is better. A boosted
+   * move has boost: true.
+   */
+  chooseOutcome(race, car, gear, roll, moves) {
+    const plain = this.chooseMove(race, car, gear, roll, moves);
+    if (!race.rules.engineBoost || car.wear.engine < 2 || roll + gear > moves.reach) return plain; // never the last point
+    const boosted = this.chooseMove(race, car, gear, roll + gear, moves);
+    if (!boosted) return plain;
+    const value = boosted.value - this.wearCost(car, 'engine', 1);
+    return !plain || value > plain.value ? { ...boosted, value, boost: true } : plain;
+  }
+
   /** Best square at exactly `squares` squares, for this gear and stop cost (cached for the turn). */
   bestAt(race, car, base, squares, stop, moves) {
     moves.best ??= new Map();
@@ -118,7 +135,21 @@ export class Bot {
     return best && best.value > move.value ? best : null;
   }
 
-  /** Technical pit stops: repair the most damaged zones first. */
+  /**
+   * After stopping in the box: a slow stop (wait the turn, repair) when the
+   * points it would get back are worth more than a fast stop, which half the
+   * time moves a few squares and half the time waits as well.
+   */
+  wantsSlowStop(race, car) {
+    let worth = 0;
+    let left = car.reservoir;
+    for (const part of this.repairOrder(car)) {
+      for (let have = car.wear[part]; left > 0 && have < car.setup[part]; have++, left--) worth += this.pointCost(part, have + 1);
+    }
+    return worth > FAST_STOP_GAIN;
+  }
+
+  /** Slow stops: repair the most damaged zones first. */
   repairOrder(car) {
     return ['engine', 'body', 'handling', 'gearbox', 'brakes'].sort((a, b) => car.wear[a] - car.wear[b]);
   }

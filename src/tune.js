@@ -19,7 +19,7 @@ import { PARTS, STANDARD_CAR, carLabel, validateCar } from './cars.js';
 import { SMART_DEFAULTS } from './bots/index.js';
 import { TUNED, TUNED_CARS } from './config.js';
 
-const SHARED = ['tyrePush', 'longPush', 'brakePush', 'margin', 'shortValue', 'tyreValue', 'pitCostScale'];
+const SHARED = ['tyrePush', 'longPush', 'brakePush', 'engineValue', 'margin', 'shortValue', 'tyreValue', 'pitCostScale'];
 const BASE = ['flexible', 'one stop', 'two stops', 'no stops'];
 const BETTER = 0.25; // points per race a candidate needs over the best to replace it
 

@@ -48,6 +48,7 @@ function newCar(id, bot, node, box, reservoir) {
     pittedLap: null,
     pits: 0,
     pitTurns: 0,       // turns started in the pits
+    boosts: 0,         // engine points spent on extra squares (engine-boost)
     tyresUsed: 0,
     spins: 0,
     finishedTurn: null,
@@ -148,15 +149,21 @@ export class Race {
     if (!car.started && this.start(car)) return;
 
     const wantPit = canPit(this, car) && car.bot.wantsPit(this, car);
-    const moves = this.moves(car, MAX_SQUARES[car.gear], wantPit);
+    const boost = this.rules.engineBoost ? Math.min(6, car.gear + 1) : 0; // the most squares a boost can add
+    const moves = this.moves(car, MAX_SQUARES[car.gear] + boost, wantPit);
     this.shift(car, car.bot.chooseGear(this, car, moves));
     const roll = this.rng.pick(DICE[car.gear]);
     this.emit('roll', car, { gear: car.gear, roll });
     this.checkEngines(car, roll);
     if (!this.isRacing(car)) return;
 
-    let move = car.bot.chooseMove(this, car, car.gear, roll, moves) ?? this.standStill(car, roll, moves.reach);
+    let move = car.bot.chooseOutcome(this, car, car.gear, roll, moves) ?? this.standStill(car, roll, moves.reach);
     if (!move) return this.retire(car, 'blocked');
+    if (move.boost) {
+      car.wear.engine -= 1;
+      car.boosts++;
+      this.emit('boost', car, { squares: car.gear });
+    }
     move = this.slipstream(car, move);
     car.wear.brakes -= move.brakes;
     car.wear.tyres -= move.tyres ?? 0;

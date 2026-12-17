@@ -193,6 +193,8 @@ function logEvent(type, car, details) {
     case 'stall': log(t, car, 'stalls at the start', 'bad'); break;
     case 'jump': log(t, car, 'great start: +4 squares', 'good'); break;
     case 'slipstream': log(t, car, `slipstream +${details.squares}`, 'good'); break;
+    case 'repair': log(t, car, `slow stop: repairs ${details.parts.join(', ') || 'nothing'}`); break;
+    case 'boost': log(t, car, `engine point: +${details.squares} squares`); break;
     case 'spin': log(t, car, 'spins! back to 1st gear', 'bad'); break;
     case 'damage': log(t, car, `loses a ${details.part} point`, 'bad'); break;
     case 'pit': log(t, car, `pit stop: tyres back to ${details.tyres}`); break;

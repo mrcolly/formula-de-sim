@@ -73,10 +73,12 @@ Official rules modelled:
   one, black die 1-4 loses a road handling point
 - slipstream from 4th gear: 3 more squares behind a car not faster (a brake
   point if it takes you into a corner), can be chained
-- pit stops at the end of a lap but the last: the move ends at your box, all
-  tyres back; next turn black die 1-10 moves half the roll in 4th, 11-20 waits
-  a turn. Single lane, entered and left two abreast (the first and last pit squares are doubled), max 4th gear, cars in the pit lane play last
-- optional: technical pit stops with a reservoir of 2 points (`technical-pit`)
+- pit stops at the end of a lap but the last: any gear into the lane, the
+  move ends at your box, all tyres back. Next turn a fast stop (black die:
+  1-10 move half the roll, 11-20 wait the turn) or a slow stop (wait the turn
+  and repair up to 2 points of other zones, 2 points per race in all); then
+  restart in 4th at most. Single lane, entered and left two abreast (the first
+  and last pit squares are doubled), max 4th gear, cars in the pit lane play last
 - losing the last point of body, engine or road handling puts the car out
 
 Not modelled: weather and tyre types, qualifying.
@@ -87,15 +89,15 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | --- | --- |
 | `straight-stop` | after a corner, a car must end a turn on the straight before the next corner (overshooting costs tyres like a corner). Leaving a corner by paying tyres waives it |
 | `stop-counts-after-corner` | the stop at the end of a move from one corner into the next counts |
-| `pit-fixed-3` … `pit-fixed-7` | the move ends on the first pit square, then 3, 4, 5, 6 or 7 squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there for a turn |
-| `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit in 4th |
-| `pit-gear-3` | like the fixed pit lane, but each turn the car rolls the 3rd gear die (4-8 squares) |
+| `pit-fixed-3` … `pit-fixed-7` | the move ends on the first pit square, then 3, 4, 5, 6 or 7 squares per turn, no dice, to your box, where you stop. Next turn a fast or slow stop as in the official rule (fast on 1-10: the same 3-7 squares), then the same squares per turn to the exit |
+| `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit |
 | `pit-timed-2` | like `pit-timed`, with two turns waited (three on 11-20) |
-| `pit-exit-2` | official pits, but leaving the box on 1-10 always moves 2 squares |
-| `pit-restart-2` | official pits, but leaving the box on 1-10 rolls the 2nd gear die and the car leaves in 2nd |
+| `pit-restart-2`, `pit-restart-3` | the restart after a pit stop in 2nd or 3rd gear at most, instead of 4th |
 | `pit-ghost` | with the other pit rules: cars in the pit lane are ghosts, they never block each other (the lane can always be entered, nobody waits behind anybody) |
 | `half-tyres` | a stop gives back only half of the starting tyres |
-| `technical-pit`, `no-pits`, `two-laps`, `no-slipstream`, `no-collisions` | as the names say |
+| `engine-boost` | after the roll, an engine point moves the car as many more squares as its gear (3 in 3rd), in the same move |
+| `no-repairs` | no slow stops: pit stops never repair other zones |
+| `no-pits`, `two-laps`, `no-slipstream`, `no-collisions` | as the names say |
 
 House rules combine freely, in any number, except two that change the same
 setting (two pit rules, say): `buildRules()` refuses those, and the GUI swaps

@@ -119,41 +119,56 @@ test('official pits: leaving the box moves half the black die, rounded down', ()
   }
 });
 
-test('pit-exit-2: leaving the box on 1-10 always moves 2 squares', () => {
-  for (const roll of [1, 6, 10]) {
-    const race = makeRace(['pit-exit-2']);
+test('official pits: a slow stop repairs, waits the turn and uses the race reservoir', () => {
+  const race = makeRace();
+  const car = race.cars[0];
+  place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 });
+  car.wear.body = 1; // the last body point: worth repairing
+  car.wear.engine = 2;
+  race.blackDie = () => { throw new Error('no black die on a slow stop'); };
+  leaveBox(race, car);
+  assert.equal(car.node, portugal.pit[2]);
+  assert.equal(car.state, 'lane');
+  assert.equal(car.maxGear, 4);
+  assert.equal(car.reservoir, 0);
+  assert.equal(car.wear.body + car.wear.engine, 1 + 2 + 2);
+});
+
+test('official pits: an undamaged car makes a fast stop', () => {
+  const race = makeRace();
+  const car = race.cars[0];
+  place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 });
+  race.blackDie = () => 8;
+  leaveBox(race, car);
+  assert.equal(portugal.pit.indexOf(car.node), 6);
+  assert.equal(car.reservoir, 2);
+  assert.equal(makeRace(['no-repairs']).cars[0].reservoir, 0);
+});
+
+test('pit-restart-2 and pit-restart-3: the restart after the box is in 2nd or 3rd at most', () => {
+  for (const [rule, gear] of [['pit-restart-2', 2], ['pit-restart-3', 3], [null, 4]]) {
+    const race = makeRace(rule ? [rule] : []);
     const car = race.cars[0];
-    place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 }); // stopped this lap
-    race.blackDie = () => roll;
+    place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 });
+    race.blackDie = () => 8;
     leaveBox(race, car);
-    assert.equal(portugal.pit.indexOf(car.node), 4, `roll ${roll}`);
+    assert.equal(portugal.pit.indexOf(car.node), 6, rule);
+    assert.ok(car.gear <= gear, rule);
+    assert.equal(race.gearRange(car)[1], gear, rule);
   }
 });
 
-test('pit-restart-2: leaving the box on 1-10 rolls the 2nd gear die and leaves in 2nd', () => {
-  const moved = new Set();
-  for (let seed = 1; seed <= 30; seed++) {
-    const race = new Race(portugal, buildRules(['pit-restart-2']), [new SimpleBot()], createRng(seed));
-    const car = race.cars[0];
-    place(car, portugal.pit[2], { state: 'box', gear: 4, pittedLap: 0 }); // stopped this lap
-    race.blackDie = () => 5;
-    leaveBox(race, car);
-    assert.equal(car.gear, 2);
-    moved.add(portugal.pit.indexOf(car.node) - 2);
-  }
-  assert.deepEqual([...moved].sort(), [2, 3, 4]);
-});
-
-test('pit-gear-3: the pit lane is driven with the 3rd gear die', () => {
-  const moved = new Set();
-  for (let seed = 1; seed <= 40; seed++) {
-    const race = new Race(portugal, buildRules(['pit-gear-3']), [new SimpleBot()], createRng(seed));
-    const car = race.cars[0];
-    place(car, portugal.pit[0], { state: 'lane', gear: 4, pittedLap: 0 });
-    driveLane(race, car);
-    moved.add(portugal.pit.indexOf(car.node));
-  }
-  assert.deepEqual([...moved].sort((a, b) => a - b), [4, 5, 6, 7, 8]);
+test('fixed pits: the car stops at its box, then leaves pitSpeed squares on a fast stop', () => {
+  const race = makeRace(['pit-fixed-4']);
+  const car = race.cars[0];
+  car.box = portugal.pit[3];
+  place(car, portugal.pit[0], { state: 'lane', gear: 4 });
+  driveLane(race, car);
+  assert.equal(car.node, portugal.pit[3]);
+  assert.equal(car.state, 'box');
+  race.blackDie = () => 3;
+  leaveBox(race, car);
+  assert.equal(portugal.pit.indexOf(car.node), 7);
 });
 
 test('pit-timed-2: two turns waited, three on 11-20', () => {
@@ -259,26 +274,26 @@ test('fixed pits: exactly pitSpeed squares a turn, tyres back at the own box', (
   const race = makeRace(['pit-fixed-4']);
   const car = race.cars[0];
   place(car, portugal.pit[0], { state: 'lane', gear: 4 });
-  car.box = portugal.pit[3];
+  car.box = portugal.pit[6];
   car.wear.tyres = 1;
-  race.blackDie = () => 5; // short stop
   driveLane(race, car);
   assert.equal(car.node, portugal.pit[4]);
+  assert.equal(car.state, 'lane');
+  driveLane(race, car); // stops at the box after 2 squares
+  assert.equal(car.node, portugal.pit[6]);
   assert.equal(car.wear.tyres, 6);
   assert.equal(car.pits, 1);
-  assert.equal(car.state, 'lane');
+  assert.equal(car.state, 'box');
 });
 
-test('fixed pits: 11-20 at the box stops the car there and skips a turn', () => {
+test('fixed pits: 11-20 on a fast stop keeps the car in its box for the turn', () => {
   const race = makeRace(['pit-fixed-4']);
   const car = race.cars[0];
   place(car, portugal.pit[0], { state: 'lane', gear: 4 });
   car.box = portugal.pit[2];
-  race.blackDie = () => 15;
   driveLane(race, car);
-  assert.equal(car.node, portugal.pit[2]);
-  assert.equal(car.state, 'wait');
-  race.playTurn(car); // the skipped turn
+  race.blackDie = () => 15;
+  race.playTurn(car); // the box turn: fast stop, 11-20
   assert.equal(car.node, portugal.pit[2]);
   assert.equal(car.state, 'lane');
   driveLane(race, car);
@@ -435,10 +450,39 @@ test('smart bot: maxStops is respected and slow pit lanes put it off', () => {
 });
 
 test('smart field: whole races end cleanly', () => {
-  for (const house of [['straight-stop'], ['straight-stop', 'pit-gear-3'], ['straight-stop', 'pit-fixed-4', 'pit-ghost']]) {
+  for (const house of [['straight-stop'], ['straight-stop', 'pit-restart-3'], ['straight-stop', 'pit-fixed-4', 'pit-ghost']]) {
     const race = new Race(portugal, buildRules(house), FIELDS.smart(), createRng(3));
     const result = race.run();
     assert.equal(result.length, 8);
     for (const car of result) assert.ok(['finished', 'out'].includes(car.state), car.state);
   }
+});
+
+test('engine-boost: an engine point adds as many squares as the gear, never the last point', () => {
+  const race = makeRace(['straight-stop', 'engine-boost'], 1);
+  const car = race.cars[0];
+  place(car, lapStart, { laps: 0, gear: 3 });
+  const moves = race.moves(car, 30, false);
+  const bot = new SmartBot();
+  // force the boost to look good: engine points free
+  bot.wearCost = () => 0;
+  const move = bot.chooseOutcome(race, car, 3, 4, moves);
+  assert.equal(move.boost, true);
+  assert.equal(move.squares, 7);
+  car.wear.engine = 1;
+  assert.equal(bot.chooseOutcome(race, car, 3, 4, moves).boost, undefined);
+  assert.equal(new SmartBot().chooseOutcome(makeRace(['straight-stop']), car, 3, 4, moves).boost, undefined);
+});
+
+test('engine-boost: whole races spend engine points and end cleanly', () => {
+  let boosts = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const race = new Race(portugal, buildRules(['straight-stop', 'engine-boost']), FIELDS.smart(), createRng(seed));
+    for (const car of race.run()) {
+      assert.ok(['finished', 'out'].includes(car.state));
+      assert.ok(car.wear.engine >= 0);
+      boosts += car.boosts;
+    }
+  }
+  assert.ok(boosts > 0);
 });

@@ -11,6 +11,7 @@ export const SMART_DEFAULTS = {
   tyrePush: 0.25,     // cost of one tyre point, per corner left for each tyre point it has
   longPush: 2.5,      // the same for every tyre point after the first in a move
   brakePush: 0.5,     // brake points, as tyrePush
+  engineValue: 8,     // squares an engine point is worth (engine-boost spends them)
   // --- pit stops ---
   minStops: 0,        // stops it makes anyway (at the last chances, or the first with stopEarly)
   maxStops: Infinity, // stops it never goes beyond
@@ -45,6 +46,7 @@ export class SmartBot extends Bot {
     Object.assign(this, SMART_DEFAULTS, params);
     this.longWeight = 10;
     this.baseBrakes = this.wearWeight.brakes;
+    this.wearWeight.engine = this.engineValue;
   }
 
   /** The parameters (for printing and tuning). */
@@ -187,10 +189,7 @@ export function pitCost(race) {
   switch (rules.pit) {
     case 'none': return Infinity;
     case 'timed': return (rules.pitWait + longStop + 0.5) * V - lane;
-    case 'fixed': {
-      const speed = rules.pitDice ? { 2: 3.5, 3: 6, 4: 9.5 }[rules.pitDice] : rules.pitSpeed;
-      return (lane / speed + longStop + 0.5) * V - lane;
-    }
+    case 'fixed': return (lane / rules.pitSpeed + 1 + longStop) * V - lane;
     default: return (1 + longStop + 0.5) * V - lane / 2; // official: the move ends at the box, then the black die
   }
 }

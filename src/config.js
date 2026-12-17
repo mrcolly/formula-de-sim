@@ -3,13 +3,13 @@
 import { CAR_SETUPS, carLabel } from './cars.js';
 import { AggressiveBot, BalancedBot, BurnAndPitBot, CautiousBot, OneOverBot, SMART_STRATEGIES } from './bots/index.js';
 
-// Parameters found by tuning each smart strategy (see tools/tune.js), 3 laps, straight stop.
+// Parameters found by tuning each smart strategy (see src/tune.js), 3 laps, straight stop.
 export const TUNED = {};
-// Car set-ups found by tuning, per smart strategy (standard if missing), with the
-// official pit rule.
+// Car set-ups found by tuning, per smart strategy (standard if missing): 3 laps,
+// straight stop, engine boost, official pit rule.
 export const TUNED_CARS = {
   'flexible': { tyres: 10, brakes: 1, gearbox: 1, body: 3, engine: 3, handling: 2 },
-  'one stop': { tyres: 10, brakes: 1, gearbox: 2, body: 3, engine: 2, handling: 2 },
+  'one stop': { tyres: 11, brakes: 1, gearbox: 1, body: 2, engine: 3, handling: 2 },
   'two stops': { tyres: 10, brakes: 1, gearbox: 1, body: 3, engine: 3, handling: 2 },
   'no stops': { tyres: 8, brakes: 1, gearbox: 3, body: 3, engine: 3, handling: 2 },
 };

@@ -1,6 +1,6 @@
 // Smart strategies: SmartBot with different parameters, to race each other.
 // Each class fixes its idea of the race (how many stops, how much risk); the
-// numbers are tuned by simulation (see tools/tune.js) and can be overridden
+// numbers are tuned by simulation (see src/tune.js) and can be overridden
 // with options, like the car.
 
 import { SmartBot } from './smart.js';
