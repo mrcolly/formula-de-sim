@@ -182,6 +182,8 @@ function layout(track) {
   const xs = [...linked].map((n) => track.xy[n][0]);
   const ys = [...linked].map((n) => track.xy[n][1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // on small screens the canvas takes the track's proportions (see style.css)
+  ui.canvas.style.setProperty('--track-ratio', `${(maxX - minX + 60) / (maxY - minY + 60)}`);
   const pad = 30;
   const scale = Math.min((rect.width - 2 * pad) / (maxX - minX || 1), (rect.height - 2 * pad) / (maxY - minY || 1));
   const offsetX = (rect.width - (maxX - minX) * scale) / 2 - minX * scale;
