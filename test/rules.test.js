@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { BalancedBot, OneOverBot, SimpleBot } from '../src/bots/index.js';
+import { AVG, DICE, createRng } from '../src/dice.js';
+import { Race } from '../src/race.js';
+import { buildRules, downshiftCost } from '../src/rules.js';
+import { listTracks, loadTrack } from '../src/track.js';
+
+const portugal = loadTrack('portugal');
+
+/** A race on Estoril with `n` simple bots and the given house rules. */
+function makeRace(houseRules = [], n = 1, track = portugal) {
+  const bots = Array.from({ length: n }, (_, i) => new SimpleBot({ name: `bot ${i}` }));
+  return new Race(track, buildRules(houseRules), bots, createRng(1));
+}
+
+/** Puts a car on the track, away from the others, ready to move. */
+function place(car, node, extra = {}) {
+  Object.assign(car, { node, started: true, laps: 0, curve: -1, stops: 0, state: 'track', ...extra });
+}
+
+/** The track square just before the pit entry. */
+function beforePit(track) {
+  return [...Array(track.size).keys()].find((n) => !track.isPit(n) && track.children[n].includes(track.pit[0]));
+}
+
+// ---------- dice and gears ----------
+
+test('gear dice have the official faces', () => {
+  assert.deepEqual([...new Set(DICE[1])], [1, 2]);
+  assert.deepEqual([...new Set(DICE[2])], [2, 3, 4]);
+  assert.deepEqual([...new Set(DICE[3])], [4, 5, 6, 7, 8]);
+  assert.deepEqual([Math.min(...DICE[4]), Math.max(...DICE[4])], [7, 12]);
+  assert.deepEqual([Math.min(...DICE[5]), Math.max(...DICE[5])], [11, 20]);
+  assert.deepEqual([Math.min(...DICE[6]), Math.max(...DICE[6])], [21, 30]);
+  assert.deepEqual([DICE[1].length, DICE[2].length, DICE[3].length, DICE[4].length, DICE[5].length, DICE[6].length], [4, 6, 8, 12, 20, 30]);
+  assert.equal(AVG[1], 1.5);
+  assert.equal(AVG[4], 9.5);
+  assert.equal(AVG[6], 25.5);
+});
+
+test('the seeded generator repeats and stays in range', () => {
+  const a = createRng(42);
+  const b = createRng(42);
+  for (let i = 0; i < 1000; i++) {
+    const x = a.int(1, 20);
+    assert.equal(x, b.int(1, 20));
+    assert.ok(x >= 1 && x <= 20);
+  }
+});
+
+test('skipping gears down costs gearbox, then brakes, then engine', () => {
+  assert.deepEqual(downshiftCost(5, 4), {});
+  assert.deepEqual(downshiftCost(5, 3), { gearbox: 1 });
+  assert.deepEqual(downshiftCost(5, 2), { gearbox: 1, brakes: 1 });
+  assert.deepEqual(downshiftCost(6, 2), { gearbox: 1, brakes: 1, engine: 1 });
+  assert.equal(downshiftCost(6, 1), null);
+});
+
+test('a car may go up one gear at a time, only 4th in the pit lane, 1st after a spin', () => {
+  const race = makeRace();
+  const car = race.cars[0];
+  place(car, portugal.grid[0], { gear: 3 });
+  assert.deepEqual(race.gearRange(car), [1, 4]);
+  car.gear = 6;
+  assert.deepEqual(race.gearRange(car), [2, 6]);
+  car.spun = true;
+  assert.deepEqual(race.gearRange(car), [1, 1]);
+  car.spun = false;
+  place(car, portugal.pit[3], { gear: 4, state: 'lane' });
+  assert.deepEqual(race.gearRange(car), [1, 4]);
+});
+
+// ---------- engine ----------
+
+test('a 20 in 5th makes every car in 5th or 6th roll for its engine', () => {
+  const race = makeRace([], 3);
+  const [a, b, c] = race.cars;
+  a.gear = 5; b.gear = 6; c.gear = 4;
+  race.blackDie = () => 1;
+  race.checkEngines(a, 20);
+  assert.equal(a.wear.engine, 2);
+  assert.equal(b.wear.engine, 2);
+  assert.equal(c.wear.engine, 3);
+  race.checkEngines(a, 19);
+  assert.equal(a.wear.engine, 2);
+});
+
+// ---------- pit stops ----------
+
+test('pit stops are allowed at the end of every lap but the last', () => {
+  const race = makeRace();
+  const car = race.cars[0];
+  place(car, portugal.grid[0]);
+  assert.equal(race.canPit(car), true);
+  car.pittedLap = 0;
+  assert.equal(race.canPit(car), false);
+  car.laps = 1; // last lap of 2
+  car.pittedLap = null;
+  assert.equal(race.canPit(car), false);
+  assert.equal(makeRace(['no-pits']).canPit(car), false);
+});
+
+test('official pits: leaving the box moves half the black die, rounded down', () => {
+  for (const [roll, squares] of [[1, 0], [5, 2], [8, 4], [10, 5]]) {
+    const race = makeRace();
+    const car = race.cars[0];
+    place(car, portugal.pit[2], { state: 'box', gear: 4 });
+    race.blackDie = () => roll;
+    race.leaveBox(car);
+    assert.equal(portugal.pit.indexOf(car.node), 2 + squares, `roll ${roll}`);
+    assert.equal(car.state, 'lane');
+  }
+});
+
+test('official pits: 11-20 on the black die keeps the car in its box for the turn', () => {
+  const race = makeRace();
+  const car = race.cars[0];
+  place(car, portugal.pit[2], { state: 'box', gear: 4 });
+  race.blackDie = () => 15;
+  race.leaveBox(car);
+  assert.equal(car.node, portugal.pit[2]);
+  assert.equal(car.maxGear, 4);
+});
+
+test('fixed pits: the move ends on the first pit square', () => {
+  const race = makeRace(['pit-fixed-6']);
+  const car = race.cars[0];
+  place(car, beforePit(portugal), { gear: 4 });
+  const { early } = race.moves(car, 12, true);
+  assert.ok(early.has(portugal.pit[0]));
+  assert.equal(early.get(portugal.pit[0])[0], 1);
+});
+
+test('fixed pits: with the first pit square taken, the car queues on the first free one', () => {
+  const race = makeRace(['pit-fixed-6'], 3);
+  const [car, a, b] = race.cars;
+  place(car, beforePit(portugal), { gear: 4 });
+  place(a, portugal.pit[0], { state: 'lane' });
+  place(b, portugal.pit[1], { state: 'lane' });
+  const { early } = race.moves(car, 12, true);
+  assert.ok(early.has(portugal.pit[2]));
+  assert.ok(!early.has(portugal.pit[0]));
+});
+
+test('fixed pits: no entry when the car does not want to stop', () => {
+  const race = makeRace(['pit-fixed-6']);
+  const car = race.cars[0];
+  place(car, beforePit(portugal), { gear: 4 });
+  const { early, layers } = race.moves(car, 12, false);
+  assert.equal(early.size, 0);
+  for (const layer of layers) for (const n of layer.keys()) assert.ok(!portugal.isPit(n));
+});
+
+test('fixed pits: exactly pitSpeed squares a turn, tyres back at the own box', () => {
+  const race = makeRace(['pit-fixed-4']);
+  const car = race.cars[0];
+  place(car, portugal.pit[0], { state: 'lane', gear: 4 });
+  car.box = portugal.pit[3];
+  car.wear.tyres = 1;
+  race.blackDie = () => 5; // short stop
+  race.driveLane(car);
+  assert.equal(car.node, portugal.pit[4]);
+  assert.equal(car.wear.tyres, 6);
+  assert.equal(car.pits, 1);
+  assert.equal(car.state, 'lane');
+});
+
+test('fixed pits: 11-20 at the box stops the car there and skips a turn', () => {
+  const race = makeRace(['pit-fixed-4']);
+  const car = race.cars[0];
+  place(car, portugal.pit[0], { state: 'lane', gear: 4 });
+  car.box = portugal.pit[2];
+  race.blackDie = () => 15;
+  race.driveLane(car);
+  assert.equal(car.node, portugal.pit[2]);
+  assert.equal(car.state, 'wait');
+  race.playTurn(car); // the skipped turn
+  assert.equal(car.node, portugal.pit[2]);
+  assert.equal(car.state, 'lane');
+  race.driveLane(car);
+  assert.equal(car.node, portugal.pit[6]);
+});
+
+test('fixed pits: a car is blocked by the car ahead and never stops on a car in its box', () => {
+  const race = makeRace(['pit-fixed-6'], 3);
+  const [car, ahead, boxed] = race.cars;
+  place(car, portugal.pit[0], { state: 'lane', gear: 4, pittedLap: 0 });
+  place(ahead, portugal.pit[4], { state: 'lane' });
+  race.driveLane(car);
+  assert.equal(car.node, portugal.pit[3]);
+
+  place(car, portugal.pit[0], { state: 'lane', gear: 4, pittedLap: 0 });
+  place(ahead, portugal.pit[9], { state: 'lane' });
+  place(boxed, portugal.pit[6], { state: 'wait', wait: 1 });
+  race.driveLane(car);
+  assert.equal(car.node, portugal.pit[5]);
+});
+
+test('timed pits: tyres back on entering, one turn waited (two on 11-20), out in 4th', () => {
+  for (const [roll, turns] of [[5, 1], [15, 2]]) {
+    const race = makeRace(['pit-timed']);
+    const car = race.cars[0];
+    place(car, portugal.pit[0], { state: 'track', gear: 4 });
+    car.wear.tyres = 0;
+    race.blackDie = () => roll;
+    race.enterPits(car, portugal.pit[0]);
+    assert.equal(car.wear.tyres, 6);
+    assert.equal(car.state, 'wait');
+    for (let t = 1; t < turns; t++) { race.playTurn(car); assert.equal(car.state, 'wait'); }
+    race.playTurn(car);
+    assert.equal(car.state, 'track');
+    assert.equal(car.gear, 4);
+    assert.ok(!portugal.isPit(car.node));
+  }
+});
+
+test('half-tyres gives back half of the starting tyres', () => {
+  const race = makeRace(['pit-timed', 'half-tyres']);
+  const car = race.cars[0];
+  car.wear.tyres = 1;
+  race.refill(car);
+  assert.equal(car.wear.tyres, 4);
+  car.wear.tyres = 5;
+  race.refill(car);
+  assert.equal(car.wear.tyres, 6);
+});
+
+// ---------- corners ----------
+
+test('straight-stop: leaving a corner and ending in the next one costs tyres', () => {
+  const official = makeRace();
+  const house = makeRace(['straight-stop']);
+  const curve = portugal.curves.find((c, i) => c.straightAfter && portugal.curves[i + 1]?.stops === 1);
+  const next = portugal.curves[curve.idx + 1];
+  const start = curve.squares[0];
+  const end = next.squares[0];
+  // the move left the corner at step 2, entered the next one at step 6 and ended there at step 6
+  const path = [0, curve.idx, 1, 2, next.idx, 6, 6];
+  for (const race of [official, house]) {
+    place(race.cars[0], start, { curve: curve.idx, stops: curve.stops });
+  }
+  assert.equal(official.tyreLoss(official.cars[0], end, path, 6), 0);
+  assert.equal(house.tyreLoss(house.cars[0], end, path, 6), 1);
+});
+
+test('missing two stops in a corner puts the car out', () => {
+  const race = makeRace();
+  const car = race.cars[0];
+  const curve = portugal.curves.find((c) => c.stops >= 2);
+  place(car, curve.squares[0], { curve: curve.idx, stops: curve.stops - 2 });
+  assert.equal(race.tyreLoss(car, portugal.grid[0], [0, curve.idx, 1, 2], 5), null);
+  car.stops = curve.stops - 1;
+  assert.equal(race.tyreLoss(car, portugal.grid[0], [0, curve.idx, 1, 2], 5), 3);
+});
+
+// ---------- whole races ----------
+
+const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6']];
+
+for (const house of MODES) {
+  test(`no two moving cars ever share a square, and pitting cars get their tyres (${house.join(', ') || 'official'})`, () => {
+    for (const name of ['portugal', 'spa', 'mexico', 'monaco']) {
+      const track = loadTrack(name);
+      for (let seed = 1; seed <= 6; seed++) {
+        const bots = Array.from({ length: 8 }, () => new OneOverBot({ pit: 'once' }));
+        const race = new Race(track, buildRules(house), bots, createRng(seed));
+        const entered = new Set();
+        const play = race.playTurn.bind(race);
+        race.playTurn = (car) => {
+          play(car);
+          if (track.isPit(car.node) && race.isRacing(car)) entered.add(car);
+          const moving = race.cars.filter((c) => c.state === 'track' || c.state === 'lane');
+          assert.equal(new Set(moving.map((c) => c.node)).size, moving.length, `${name} seed ${seed} turn ${race.turn}`);
+        };
+        race.run();
+        for (const car of entered) assert.equal(car.pits, 1, `${name} seed ${seed}: car ${car.id} entered the pits without a stop`);
+      }
+    }
+  });
+}
+
+test('every finisher completes the laps and the order is by turn, then distance', () => {
+  for (const name of listTracks().slice(0, 8)) {
+    const rng = createRng(11);
+    const bots = Array.from({ length: 6 }, () => new BalancedBot());
+    const race = new Race(loadTrack(name), buildRules(), bots, rng);
+    const result = race.run();
+    const finished = result.filter((c) => c.state === 'finished');
+    for (const car of finished) assert.equal(car.laps, race.rules.laps);
+    for (let i = 1; i < finished.length; i++) {
+      const [a, b] = [finished[i - 1], finished[i]];
+      assert.ok(a.finishedTurn < b.finishedTurn || (a.finishedTurn === b.finishedTurn && a.finishDist >= b.finishDist), name);
+    }
+  }
+});
+
+test('a car never has negative wear points', () => {
+  const rng = createRng(5);
+  const bots = Array.from({ length: 8 }, () => new OneOverBot({ pit: 'worn', pitTyres: 1 }));
+  const race = new Race(portugal, buildRules(['straight-stop']), bots, rng);
+  race.run();
+  for (const car of race.cars) for (const [part, points] of Object.entries(car.wear)) assert.ok(points >= 0, `${part}: ${points}`);
+});

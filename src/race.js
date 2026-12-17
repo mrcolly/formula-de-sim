@@ -107,6 +107,13 @@ export class Race {
     return taken;
   }
 
+  /** Squares of cars stopped in their box: others may drive past, not stop there. */
+  parked(me) {
+    const squares = new Set();
+    for (const c of this.cars) if (c !== me && (c.state === 'box' || c.state === 'wait')) squares.add(c.node);
+    return squares;
+  }
+
   /** Racing cars on the track next to or in front of `square`. */
   carsAround(me, square) {
     if (this.track.isPit(square)) return [];
@@ -146,6 +153,7 @@ export class Race {
     const { track, rules, markers } = this;
     const { children, laneShift, curveIdx } = track;
     const taken = this.occupied(car);
+    const parked = this.parked(car);
     const alongside = new Set();
     for (const n of taken) for (const x of track.neighbours[n]) alongside.add(x);
     const allowPit = wantPit || track.isPit(from);
@@ -164,7 +172,15 @@ export class Race {
         const kids = children[n];
         for (let i = 0; i < kids.length; i++) {
           const c = kids[i];
-          if (taken.has(c)) continue;
+          if (taken.has(c)) {
+            // fixed and timed pits: with the first pit square taken, the move
+            // ends on the first free square of the pit lane (queueing)
+            if (endsOnEntry && allowPit && track.isPit(c) && !track.isPit(n)) {
+              const free = track.pit.find((x) => !taken.has(x) && !parked.has(x));
+              if (free !== undefined && !early.has(free)) early.set(free, [k, p]);
+            }
+            continue;
+          }
           const lane2 = lanes ? nextLaneState(lane, laneShift[n][i], alongside.has(c)) : 0;
           if (lane2 < 0) continue;
           const entersPits = track.isPit(c) && !track.isPit(n);
@@ -178,6 +194,7 @@ export class Race {
           const key2 = c * LANE_STATES + lane2;
           const old = next.get(key2);
           next.set(key2, old ? mergePaths(old, q) : q);
+          if (parked.has(c)) continue;
           const old2 = layer.get(c);
           layer.set(c, old2 ? mergePaths(old2, q) : q);
         }
@@ -437,6 +454,13 @@ export class Race {
       this.refill(car);
       car.state = 'box';
     }
+    // fixed: a car queueing on or past its own box gets its tyres there, with
+    // no long stop roll (the queue cost it the time, and it may stand on
+    // another car's box)
+    if (rules.pit === 'fixed' && car.box !== null && car.pittedLap !== car.laps
+        && this.track.pit.indexOf(square) >= this.track.pit.indexOf(car.box)) {
+      this.refill(car);
+    }
   }
 
   waitInPits(car) {
@@ -445,20 +469,22 @@ export class Race {
     else { car.state = 'lane'; car.maxGear = 4; }
   }
 
-  /** Official rule: black die 1-10 moves half the roll in 4th, 11-20 waits a turn. */
+  /** Official rule: black die 1-10 moves half the roll (rounded down) in 4th, 11-20 waits a turn. */
   leaveBox(car) {
     const roll = this.blackDie();
     car.gear = Math.min(car.gear, 4);
     car.state = 'lane';
     if (roll >= this.rules.longStopFrom) { car.maxGear = 4; return; } // stays this turn, then max 4th
-    this.forcedMove(car, Math.ceil(roll / 2), 4);
+    this.forcedMove(car, Math.floor(roll / 2), 4);
   }
 
   /** Fixed rule: exactly pitSpeed squares per turn, black die at the own box. */
   driveLane(car) {
     const { track, rules } = this;
     const taken = this.occupied(car);
-    let i = track.pit.indexOf(car.node);
+    const parked = this.parked(car);
+    const start = track.pit.indexOf(car.node);
+    let i = start;
     let steps = rules.pitSpeed;
     while (steps > 0 && i + 1 < track.pit.length && !taken.has(track.pit[i + 1])) {
       car.node = track.pit[++i];
@@ -470,6 +496,8 @@ export class Race {
     }
     car.gear = 4;
     if (i === track.pit.length - 1 && steps > 0) this.forcedMove(car, steps, 4);
+    // cannot stop on a car standing in its box: stop behind it
+    while (car.node === track.pit[i] && i > start && parked.has(car.node)) car.node = track.pit[--i];
   }
 
   /** Timed rule: put the car on the first free square after the pit exit. */

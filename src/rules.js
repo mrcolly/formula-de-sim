@@ -33,7 +33,7 @@ export function officialRules() {
     // Pit stops:
     //   official: free speed into the lane, tyres back on entering, the move
     //             ends at the own box; next turn black die: 1-10 move half the
-    //             roll (rounded up) in 4th, 11-20 wait a turn; max 4th in the lane
+    //             roll (rounded down) in 4th, 11-20 wait a turn; max 4th in the lane
     //   fixed:    (house) the move ends on the first pit square, then exactly
     //             pitSpeed squares per turn without dice; tyres back and black
     //             die at the own box, 11-20 stops there and skips a turn
