@@ -48,6 +48,9 @@ export function officialRules() {
     // Optional official rule: a reservoir of points to repair other zones at
     // pit stops during the race (0 = off; the rulebook uses 2).
     technicalPit: 0,
+    // House rule (off): cars in the pit lane are ghosts, they never block each
+    // other (the pit lane can always be entered, nobody waits behind anybody).
+    pitGhost: false,
   };
 }
 
@@ -61,6 +64,7 @@ export const HOUSE_RULES = {
   'pit-fixed-6': { pit: 'fixed', pitSpeed: 6 },
   'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
   'pit-timed': { pit: 'timed' },
+  'pit-ghost': { pitGhost: true },
   'half-tyres': { tyreRefill: 'half' },
   'technical-pit': { technicalPit: 2 },
   'no-pits': { pit: 'none' },

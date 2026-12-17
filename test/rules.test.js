@@ -164,6 +164,23 @@ test('fixed pits: one entry square taken, the car enters on the other; both take
   assert.ok(moves.byDistance[1].size > 0); // it may stop before or go on
 });
 
+test('ghost pits: the lane can always be entered and cars drive through each other', () => {
+  const race = makeRace(['pit-fixed-6', 'pit-ghost'], 4);
+  const [car, a, b, c] = race.cars;
+  const [first, twin] = portugal.pitSlots[0];
+  place(car, beforePit(portugal), { gear: 4 });
+  place(a, first, { state: 'lane' });
+  place(b, twin, { state: 'lane' });
+  const { early } = race.moves(car, 12, true);
+  assert.ok(early.has(first) || early.has(twin));
+
+  place(car, portugal.pit[0], { state: 'lane', gear: 4, pittedLap: 0 });
+  place(a, portugal.pit[3], { state: 'lane' });
+  place(c, portugal.pit[6], { state: 'wait', wait: 1 });
+  driveLane(race, car);
+  assert.equal(car.node, portugal.pit[6]); // through a car and onto a car in its box
+});
+
 test('fixed pits: two cars can drive out side by side', () => {
   const race = makeRace(['pit-fixed-4'], 2);
   const [car, other] = race.cars;
@@ -288,10 +305,10 @@ test('missing two stops in a corner puts the car out', () => {
 
 // ---------- whole races ----------
 
-const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6']];
+const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6'], ['pit-fixed-6', 'pit-ghost']];
 
 for (const house of MODES) {
-  test(`no two moving cars ever share a square, and pitting cars get their tyres (${house.join(', ') || 'official'})`, () => {
+  test(`no two moving cars (but ghosts) ever share a square, and pitting cars get their tyres (${house.join(', ') || 'official'})`, () => {
     for (const name of ['portugal', 'spa', 'mexico', 'monaco']) {
       const track = loadTrack(name);
       for (let seed = 1; seed <= 6; seed++) {
@@ -302,7 +319,7 @@ for (const house of MODES) {
         race.playTurn = (car) => {
           play(car);
           if (track.isPit(car.node) && race.isRacing(car)) entered.add(car);
-          const moving = race.cars.filter((c) => c.state === 'track' || c.state === 'lane');
+          const moving = race.cars.filter((c) => (c.state === 'track' || c.state === 'lane') && !race.isGhost(c));
           assert.equal(new Set(moving.map((c) => c.node)).size, moving.length, `${name} seed ${seed} turn ${race.turn}`);
         };
         race.run();

@@ -71,6 +71,7 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | `stop-counts-after-corner` | the stop at the end of a move from one corner into the next counts |
 | `pit-fixed-3` … `pit-fixed-7` | the move ends on the first pit square, then 3, 4, 5, 6 or 7 squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there for a turn |
 | `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit in 4th |
+| `pit-ghost` | with the other pit rules: cars in the pit lane are ghosts, they never block each other (the lane can always be entered, nobody waits behind anybody) |
 | `half-tyres` | a stop gives back only half of the starting tyres |
 | `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |
 

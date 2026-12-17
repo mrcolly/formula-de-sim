@@ -44,6 +44,9 @@ export const SCENARIOS = {
   'straight-stop, pit fixed 5': ['straight-stop', 'pit-fixed-5'],
   'straight-stop, pit fixed 6': ['straight-stop', 'pit-fixed-6'],
   'straight-stop, pit fixed 7': ['straight-stop', 'pit-fixed-7'],
+  'straight-stop, pit fixed 4, ghost': ['straight-stop', 'pit-fixed-4', 'pit-ghost'],
+  'straight-stop, pit fixed 6, ghost': ['straight-stop', 'pit-fixed-6', 'pit-ghost'],
+  'straight-stop, pit fixed 7, ghost': ['straight-stop', 'pit-fixed-7', 'pit-ghost'],
   'straight-stop, pit timed': ['straight-stop', 'pit-timed'],
   'straight-stop, pit timed, half tyres': ['straight-stop', 'pit-timed', 'half-tyres'],
 };

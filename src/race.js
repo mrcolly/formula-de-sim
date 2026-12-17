@@ -90,14 +90,19 @@ export class Race {
     return to - from;
   }
 
-  /** Squares taken by the other cars. A car stopped in its box blocks nobody. */
+  /** Squares taken by the other cars. A car stopped in its box, or a ghost in the pit lane, blocks nobody. */
   occupied(me) {
-    return new Set(this.cars.filter((c) => c !== me && this.isRacing(c) && !isStopped(c)).map((c) => c.node));
+    return new Set(this.cars.filter((c) => c !== me && this.isRacing(c) && !isStopped(c) && !this.isGhost(c)).map((c) => c.node));
   }
 
-  /** Squares of cars stopped in their box: others may drive past, not stop there. */
+  /** Squares of cars stopped in their box: others may drive past, not stop there (ghosts may). */
   parked(me) {
-    return new Set(this.cars.filter((c) => c !== me && isStopped(c)).map((c) => c.node));
+    return new Set(this.cars.filter((c) => c !== me && isStopped(c) && !this.isGhost(c)).map((c) => c.node));
+  }
+
+  /** House rule pitGhost: in the pit lane cars are ghosts, they never block each other. */
+  isGhost(car) {
+    return this.rules.pitGhost && this.track.isPit(car.node);
   }
 
   /** Cars on the track next to or in front of `square` (for collisions). */
