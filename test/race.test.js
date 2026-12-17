@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { SimpleBot } from '../src/bots/index.js';
+import { CAR_SETUPS, validateCar } from '../src/cars.js';
+import { FIELDS, SCENARIOS } from '../src/config.js';
 import { createRng } from '../src/dice.js';
 import { Race } from '../src/race.js';
-import { defaultRules } from '../src/rules.js';
+import { buildRules, officialRules } from '../src/rules.js';
 import { listTracks, loadTrack } from '../src/track.js';
-import { createField, VARIANTS } from '../src/config.js';
-import { SimpleBot } from '../src/bots/index.js';
 
-test('every track loads with a lap, curves and a grid', () => {
+test('every track loads with a lap, corners, a grid and one lane per straight square', () => {
   for (const name of listTracks()) {
     const track = loadTrack(name);
     assert.ok(track.lap > 50, `${name}: lap ${track.lap}`);
-    assert.ok(track.curves.length > 0, `${name}: no curves`);
+    assert.ok(track.curves.length > 0, `${name}: no corners`);
     assert.ok(track.grid.length >= 2, `${name}: grid ${track.grid.length}`);
+    for (let n = 0; n < track.size; n++) {
+      if (track.isStraight(n) && track.children[n].some((c) => track.isStraight(c))) {
+        assert.ok(track.laneShift[n].includes(0), `${name}: square ${n} has no straight link`);
+      }
+    }
   }
 });
 
@@ -23,11 +29,26 @@ test('Estoril (portugal) has a 14 square pit lane with 10 boxes', () => {
   assert.equal(track.boxes.length, 10);
 });
 
-for (const [name, variant] of Object.entries(VARIANTS)) {
-  test(`a race with the ${name} pit rule ends with every car finished or out`, () => {
+test('every car set-up follows the construction rule', () => {
+  for (const car of Object.values(CAR_SETUPS)) validateCar(car);
+  assert.throws(() => validateCar({ tyres: 15, brakes: 1, gearbox: 1, body: 1, engine: 1, handling: 1 }));
+});
+
+test('house rules override the official rules', () => {
+  assert.equal(officialRules().straightStop, false);
+  const rules = buildRules(['straight-stop', 'pit-fixed-4'], { laps: 3 });
+  assert.equal(rules.straightStop, true);
+  assert.equal(rules.pit, 'fixed');
+  assert.equal(rules.pitSpeed, 4);
+  assert.equal(rules.laps, 3);
+  assert.throws(() => buildRules(['no-such-rule']));
+});
+
+for (const [name, houseRules] of Object.entries(SCENARIOS)) {
+  test(`a race with "${name}" ends with every car finished or out`, () => {
     const track = loadTrack('portugal');
     const rng = createRng(7);
-    const race = new Race(track, { ...defaultRules(), ...variant }, createField(), rng);
+    const race = new Race(track, buildRules(houseRules), FIELDS.strategies(rng), rng);
     const result = race.run();
     assert.equal(result.length, 8);
     for (const car of result) assert.ok(['finished', 'out'].includes(car.state), `${car.bot.name}: ${car.state}`);
@@ -35,21 +56,44 @@ for (const [name, variant] of Object.entries(VARIANTS)) {
   });
 }
 
+test('a mixed field with different car set-ups can race', () => {
+  const rng = createRng(3);
+  const result = new Race(loadTrack('monaco'), buildRules(), FIELDS.mix(rng), rng).run();
+  assert.equal(result.length, 8);
+});
+
 test('a custom bot can drive a race', () => {
-  const track = loadTrack('monza');
-  const bots = [new SimpleBot(), new SimpleBot({ name: 'simple 2' })];
-  const result = new Race(track, defaultRules(), bots, createRng(1)).run();
+  const bots = [new SimpleBot(), new SimpleBot({ name: 'simple 2', car: 'tyres' })];
+  const result = new Race(loadTrack('monza'), buildRules(), bots, createRng(1)).run();
   assert.equal(result.length, 2);
 });
 
-test('leaving a 1-stop curve without stopping costs one tyre per square past it', () => {
+test('overshooting a 1-stop corner costs one tyre per square, the last tyre means a spin', () => {
   const track = loadTrack('portugal');
-  const race = new Race(track, defaultRules(), createField().slice(0, 1), createRng(1));
+  const race = new Race(track, buildRules(), [new SimpleBot()], createRng(1));
   const car = race.cars[0];
   const curve = track.curves.find((c) => c.stops === 1);
-  // a path that crossed the curve, last inside at step 3, ending at step 5 on a straight
+  // a path that crossed the corner, last inside at step 3, ending at step 5 on a straight
   const end = track.grid[0];
-  assert.equal(race.tyreLoss(car, end, [curve.idx, 2, 3], 5), 2);
+  const path = [0, curve.idx, 2, 3];
+  assert.equal(race.tyreLoss(car, end, path, 5), 2);
+  assert.equal(race.spins(2, 6), false);
+  car.wear.tyres = 2;
+  assert.equal(race.spins(race.tyreLoss(car, end, path, 5), car.wear.tyres), true);
   car.wear.tyres = 1;
-  assert.equal(race.tyreLoss(car, end, [curve.idx, 2, 3], 5), null);
+  assert.equal(race.tyreLoss(car, end, path, 5), null);
+  car.wear.tyres = 0;
+  assert.equal(race.tyreLoss(car, end, path, 4), 1); // one square over with no tyres: spin
+  assert.equal(race.tyreLoss(car, end, path, 5), null);
+});
+
+test('a blocked car pays brakes, then tyres, and is out from 7 squares', () => {
+  const race = new Race(loadTrack('portugal'), buildRules(), [new SimpleBot()], createRng(1));
+  const car = race.cars[0];
+  car.gear = 4;
+  assert.deepEqual(race.stopCost(car, 4, 10, 8, 8), { brakes: 2, tyres: 0 });
+  assert.deepEqual(race.stopCost(car, 4, 10, 5, 5), { brakes: 3, tyres: 2 });
+  assert.equal(race.stopCost(car, 4, 12, 5, 5), null);
+  assert.deepEqual(race.stopCost(car, 4, 10, 7, 8), { brakes: 3, tyres: 0 }); // braking by choice
+  assert.equal(race.stopCost(car, 4, 10, 6, 8), null); // only 3 brake points
 });

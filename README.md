@@ -1,81 +1,106 @@
 # formula-de-sim
 
-A simulator of **Formula Dé** board game races, played by bots, to test house rules.
-The first question it answers: how should pit stops work so that stopping is a
-real choice and not something everybody always does?
-
-It plays hundreds of races on a real track for each rule variant and shows
-which strategies win.
+A simulator of **Formula Dé / Formula D** board game races, played by bots.
+It plays hundreds of races on a real track and shows which strategies and car
+set-ups win, with the official rules or with your house rules.
 
 ## Run it
 
-Needs Node.js 18 or later, no dependencies.
+Needs Node.js 18 or later, no dependencies. Races run in parallel on every CPU core.
 
 ```sh
-npm run sim                                   # all variants, Estoril, 2 laps, 200 races each
-npm run sim -- --variants official timed --races 500
-npm run sim -- --track monza --laps 3
-npm run sim -- --no-straight-stop             # without the straight stop house rule
-npm run sim -- --tracks                       # list the tracks
+npm run sim                                        # every scenario, Estoril, 2 laps, 400 races each
+npm run sim -- --scenarios official straight-stop --races 1000
+npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules
+npm run sim -- --field cars                        # compare car set-ups
+npm run sim -- --field mix --races 4000            # random strategy x set-up pairs
+npm run sim -- --track monaco --laps 3
+npm run sim -- --list                              # tracks, fields, scenarios, house rules, set-ups
 npm test
 ```
 
-Output, for each variant: average championship points per race
-(12-9-7-5-4-3-2-1), win rate, average finishing position, retirements, pit
-stops and tyre points spent, by bot. For pit rules with boxes it also shows
-the average position of the cars that pitted, by box, to see whether the
-first box is a disadvantage.
+Output, for each scenario: average championship points per race
+(12-9-7-5-4-3-2-1), win rate, average finishing position, retirements (and
+why), pit stops, tyre points spent and spins, by bot. With pit stops it also
+shows the average position of the cars that pitted, by box.
 
 ## Rules
 
-Modelled (`src/race.js`, settings in `src/rules.js`):
+`src/rules.js` holds the **official advanced rules** (Formula D rulebook, 2011
+edition) and the **house rules**, each a named set of changes on top of them.
+Scenarios in `src/config.js` combine house rules; `--house` picks them on the
+command line.
 
-- gears 1-6 with the Formula Dé dice, at most one gear up per turn
-- wear points: tyres 6, brakes 3, gearbox 3, engine 3
-- curves with 1, 2 or 3 mandatory stops; leaving a curve one stop short costs
-  one tyre point per square past it, more than one stop short puts you out
-- braking: up to 3 squares, one brake point each
-- downshifting: 2 gears costs a gearbox point, 3 adds a brake point, 4 adds an
-  engine point
-- engine damage: a 20 in 5th or a 30 in 6th makes every car in 5th/6th roll
-  the black die, 1-4 loses an engine point
-- blocking: cars cannot move through each other
-- **house rule, straight stop**: after leaving a curve with all its stops, a
-  car must end a turn on the straight before the next curve (overshooting it
-  costs tyres like a curve). Leaving a curve by paying tyres waives it.
+Official rules modelled (`src/race.js`):
 
-Not modelled: collisions and body damage, road holding, weather, slipstream.
-A blocked car just stops behind, with no penalty.
+- start: black die, 1 stalls the car for a turn, 20 jumps it 4 squares
+- gears 1-6 with their dice, one gear up per turn; skipping gears down costs
+  gearbox, then brake, then engine points (no more than 3 skipped)
+- corners: the required stops; overshooting by one stop costs one tyre point
+  per square, losing the last tyre point is a spin (back in 1st gear), more
+  stops missing is out. A stop made by leaving a corner and ending in the next
+  one does not count for it
+- braking: one brake point per square not moved. A blocked car pays up to 3
+  brake points, then tyres, and is out from 7 squares
+- lane changes on straights: at most two per move, no zig-zag
+- engine: a 20 in 5th or 30 in 6th makes every car in 5th/6th roll, 1-4 loses
+  an engine point
+- collisions: ending next to or behind cars, black die 1 loses a body point
+- damage markers where a car lost body or engine points or retired: crossing
+  one, black die 1-4 loses a road handling point
+- slipstream from 4th gear: 3 more squares behind a car not faster (a brake
+  point if it takes you into a corner), can be chained
+- pit stops at the end of a lap but the last: the move ends at your box, all
+  tyres back; next turn black die 1-10 moves half the roll in 4th, 11-20 waits
+  a turn. Single lane, max 4th gear, cars in the pit lane play last
+- optional: technical pit stops with a reservoir of 2 points (`technical-pit`)
+- losing the last point of body, engine or road handling puts the car out
 
-### Pit stop variants (`src/config.js`)
+Not modelled: weather and tyre types, qualifying, the zig-zag allowed while
+overtaking.
 
-| variant | rule |
+House rules (`HOUSE_RULES` in `src/rules.js`):
+
+| name | rule |
 | --- | --- |
-| `official` | enter at full speed, the move ends at your box, all tyres back. Next turn black die: 1-10 move half the roll in 4th, 11-20 wait a turn. Max 4th gear in the pit lane |
-| `fixed-4`, `fixed-7` | the move ends on the first pit square. Then 4 (or 7) squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there and you skip a turn |
-| `timed` | the move ends on the first pit square, tyres back. You skip a turn (two on 11-20), then start from the pit exit in 4th |
-| `...-half-tyres` | same, but a stop gives back only half of the starting tyres |
+| `straight-stop` | after a corner, a car must end a turn on the straight before the next corner (overshooting costs tyres like a corner). Leaving a corner by paying tyres waives it |
+| `stop-counts-after-corner` | the stop at the end of a move from one corner into the next counts |
+| `pit-fixed-4`, `pit-fixed-7` | the move ends on the first pit square, then 4 (or 7) squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there for a turn |
+| `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit in 4th |
+| `half-tyres` | a stop gives back only half of the starting tyres |
+| `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |
+
+Add your own: a name and the settings it changes.
+
+## Cars
+
+`src/cars.js`: the official car has tyres 6, brakes 3, gearbox 3, body 3,
+engine 3, road handling 2. Other set-ups follow the optional construction rule
+(20 points, tyres 1-14, every other zone 1-7). Give a bot its car with the
+`car` option, a set-up name or an object.
 
 ## Bots
 
-Bots live in `src/bots/`, one class per file. Each bot answers three questions:
+Bots live in `src/bots/`, one class per file. Each bot answers these questions:
 
 ```js
-wantsPit(race, car)                       // stop this lap?
-chooseGear(race, car, moves)              // which gear?
-chooseMove(race, car, gear, roll, moves)  // where to end with this roll?
+wantsPit(race, car)                                // stop this lap?
+chooseGear(race, car, moves)                       // which gear?
+chooseMove(race, car, gear, roll, moves)           // where to end with this roll?
+chooseSlipstream(race, car, gear, move, options)   // take the slipstream?
+repairOrder(car)                                   // zones to repair at a technical pit stop
 ```
 
 `Bot` (`src/bots/bot.js`) does it with an expected-value search: it scores
-every square it could reach (squares gained, wear points spent, risk of not
-being able to stop at the next curve) and picks the gear with the best
-average over the die faces. Most included bots only change its options or override `tyreCost()`:
+every square it could reach (squares gained, wear points spent, risk of
+collisions and damage markers, risk of not being able to stop at the next
+corner) and picks the gear with the best average over the die faces. Most
+included bots only change its options or override `tyreCost()`:
 
 - `CautiousBot`: a tyre point is worth 8 squares
 - `BalancedBot`: 4 squares
 - `AggressiveBot`: 2 squares, burns tyres to keep speed
-- `OneOverBot`: happily leaves curves one square long (one tyre point, and
-  with the straight stop rule it saves the stop on the straight), never more
+- `OneOverBot`: happily leaves corners one square long (one tyre point), never more
 - `BurnAndPitBot`: treats tyres as free while it still has its pit stop to
   make, pits when they are almost gone, then drives normally
 - `SimpleBot`: an example with its own gear logic (highest gear whose top roll
@@ -92,13 +117,13 @@ import { Bot } from './bot.js';
 
 export class LateBrakerBot extends Bot {
   constructor(options = {}) {
-    super({ name: 'late braker', tyreWeight: 3, pit: 'worn', pitTyres: 1, ...options });
+    super({ name: 'late braker', car: 'brakes', tyreWeight: 3, pit: 'worn', pitTyres: 1, ...options });
     this.wearWeight.brakes = 1; // brakes are cheap for this one
   }
 }
 ```
 
-Export it from `src/bots/index.js` and add it to `createField()` in
+Export it from `src/bots/index.js` and add it to `STRATEGIES` in
 `src/config.js`. You can override any method, for example `score()` to value
 squares differently or `chooseGear()` for a completely different logic.
 
@@ -107,8 +132,8 @@ squares differently or `chooseGear()` for a completely different logic.
 The 39 track files in `tracks/` come from
 [pjsavola/formulad](https://github.com/pjsavola/formulad), a Java
 implementation of the game by pjsavola. Each file maps every square of a
-board: lanes, curves with their stops, pit lane and boxes, starting grid.
-Estoril is `portugal`.
+board: lanes, corners with their stops and distances, pit lane and boxes,
+starting grid. Estoril is `portugal`.
 
 ## License
 

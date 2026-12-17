@@ -1,36 +1,79 @@
-// Rule settings. A variant is a partial object merged over defaultRules().
+// Rules: the official advanced rules of Formula D are the base; house rules
+// are named sets of overrides applied on top, in order.
 
-export function defaultRules() {
+/** Official advanced rules (Formula D rulebook, 2011 edition). */
+export function officialRules() {
   return {
     laps: 2,
-    // Starting wear points.
-    wearPoints: { tyres: 6, brakes: 3, gearbox: 3, engine: 3 },
-    // Brake points usable in one move (1 square each).
-    maxBrakes: 3,
-    // House rule: after leaving a curve with all its stops, the car must end a
-    // turn on the straight before the next curve. Leaving a curve by paying
-    // tyres waives it. Overshooting the straight costs tyres like a curve.
-    straightStop: true,
-    // Pit stop rule:
-    //   official: free speed into the lane, the move ends at the own box,
-    //             black die next turn (1-10: move half the roll in 4th gear,
-    //             11-20: wait one turn), max 4th gear in the lane
-    //   fixed:    the move ends on the first pit square, then the car moves
-    //             exactly pitSpeed squares per turn without dice; when it
-    //             passes its box it rolls the black die (long stop: it stays
-    //             in the box and skips a turn)
-    //   timed:    the move ends on the first pit square, the car skips one
-    //             turn (two on a long stop) and is then put at the pit exit
+    // Black die at the start: 1 stalls (wait a turn), 20 jumps 4 squares.
+    startRoll: true,
+    // Brake points usable in one move (official: no limit, 1 per square).
+    maxBrakes: Infinity,
+    // Blocked cars: squares they could not move cost brakes (up to 3), then
+    // tyres; from this many squares on the car is out.
+    blockedOutFrom: 7,
+    // A stop made by leaving one corner and ending in the next does not count.
+    stopCountsAfterCorner: false,
+    // House rule (off): after leaving a corner with all its stops the car must
+    // end a turn on the straight before the next corner; overshooting costs
+    // tyres like a corner. Leaving a corner by paying tyres waives it.
+    straightStop: false,
+    // Collisions: ending next to or behind cars, black die 1 costs a body point.
+    collisions: true,
+    collisionMax: 1,
+    // Damage markers (body or engine point lost, car out): crossing one,
+    // black die 1-4 costs a road handling point.
+    damageMarkers: true,
+    handlingMax: 4,
+    // Engine: a 20 in 5th or 30 in 6th; every car in 5th/6th rolls, 1-4 loses a point.
+    engineMax: 4,
+    // Slipstream from 4th gear behind a car not faster: 3 extra squares.
+    slipstream: true,
+    slipstreamFromGear: 4,
+    // Pit stops:
+    //   official: free speed into the lane, tyres back on entering, the move
+    //             ends at the own box; next turn black die: 1-10 move half the
+    //             roll (rounded up) in 4th, 11-20 wait a turn; max 4th in the lane
+    //   fixed:    (house) the move ends on the first pit square, then exactly
+    //             pitSpeed squares per turn without dice; tyres back and black
+    //             die at the own box, 11-20 stops there and skips a turn
+    //   timed:    (house) the move ends on the first pit square, tyres back,
+    //             skip a turn (two on 11-20), then start from the pit exit in 4th
     //   none:     no pit stops
     pit: 'official',
     pitSpeed: 7,
-    // Black die result from which a stop is a long stop.
     longStopFrom: 11,
-    // Tyres given back at a pit stop: full or half of the starting tyres.
+    // Tyres given back: full, or half of the starting tyres (house).
     tyreRefill: 'full',
-    // Cars in the pits move after the cars on track.
-    pitCarsLast: true,
+    // Optional official rule: a reservoir of points to repair other zones at
+    // pit stops during the race (0 = off; the rulebook uses 2).
+    technicalPit: 0,
   };
+}
+
+/** Named house rules. Each one is a set of overrides of the official rules. */
+export const HOUSE_RULES = {
+  'straight-stop': { straightStop: true },
+  'stop-counts-after-corner': { stopCountsAfterCorner: true },
+  'pit-fixed-4': { pit: 'fixed', pitSpeed: 4 },
+  'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
+  'pit-timed': { pit: 'timed' },
+  'half-tyres': { tyreRefill: 'half' },
+  'technical-pit': { technicalPit: 2 },
+  'no-pits': { pit: 'none' },
+  'three-laps': { laps: 3 },
+  'no-slipstream': { slipstream: false },
+  'no-collisions': { collisions: false, damageMarkers: false },
+};
+
+/** Official rules with the named house rules and extra overrides applied. */
+export function buildRules(houseRules = [], overrides = {}) {
+  const rules = officialRules();
+  for (const name of houseRules) {
+    if (!HOUSE_RULES[name]) throw new Error(`Unknown house rule "${name}". Available: ${Object.keys(HOUSE_RULES).join(', ')}`);
+    Object.assign(rules, HOUSE_RULES[name]);
+  }
+  return Object.assign(rules, overrides);
 }
 
 /** Wear points paid to drop from oldGear to newGear, or null if not allowed. */
@@ -43,6 +86,7 @@ export function downshiftCost(oldGear, newGear) {
   }
 }
 
-export function canAfford(wearPoints, cost) {
-  return Object.entries(cost).every(([part, points]) => wearPoints[part] >= points);
+export function canAfford(wear, cost) {
+  for (const part in cost) if (wear[part] < cost[part]) return false;
+  return true;
 }

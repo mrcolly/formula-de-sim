@@ -13,15 +13,15 @@ export class SimpleBot extends Bot {
   }
 
   chooseGear(race, car, moves) {
-    const maxGear = race.track.isPit(car.node) ? 4 : 6;
-    for (let gear = Math.min(maxGear, car.gear + 1); gear > 1; gear--) {
-      const cost = downshiftCost(car.gear, gear);
+    const [min, max] = race.gearRange(car);
+    for (let gear = max; gear > min; gear--) {
+      const cost = car.spun ? {} : downshiftCost(car.gear, gear);
       if (!cost || !canAfford(car.wear, cost)) continue;
       const worst = Math.max(...DICE[gear]);
       const move = this.chooseMove(race, car, gear, worst, moves);
       if (move && move.value > OUT / 2) return gear;
     }
-    return 1;
+    return min;
   }
 
   nextTurnRisk() {

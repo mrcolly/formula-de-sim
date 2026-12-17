@@ -36,7 +36,7 @@ function parse(text) {
   for (const line of text.replace(/\r/g, '').split('\n').slice(1)) {
     if (!line.trim()) { section++; continue; }
     const p = line.trim().split(/\s+/);
-    if (section === 0) squares[+p[0]] = { type: +p[3], finish: p.slice(4).includes('F') || +p[3] === FINISH };
+    if (section === 0) squares[+p[0]] = { x: +p[1], y: +p[2], type: +p[3], finish: p.slice(4).includes('F') || +p[3] === FINISH };
     else if (section === 1) edges.push([+p[0], +p[1]]);
     else if (section === 2) attributes.set(+p[0], +p[1]);
     else grid.push(+p[0]);
@@ -61,7 +61,8 @@ export function loadTrack(name) {
     parents[b].push(a);
   }
 
-  // Squares from the finish line along the lap (racing lanes only).
+  // Squares from the finish line (racing lanes only); replaced below by the
+  // real positions, this is only used to number the curves in order.
   const dist = new Array(size).fill(-1);
   const queue = [];
   squares.forEach((s, n) => { if (s.finish) { dist[n] = 0; queue.push(n); } });
@@ -69,20 +70,12 @@ export function loadTrack(name) {
     const n = queue[i];
     for (const c of children[n]) if (!isPit(c) && dist[c] < 0) { dist[c] = dist[n] + 1; queue.push(c); }
   }
-  const lap = Math.max(...dist) + 1;
 
   // Pit lane squares in order, and the ones with a box.
   const pit = [];
   const pitEntry = type.findIndex((t, n) => t === PIT && parents[n].some((p) => !isPit(p)));
-  if (pitEntry >= 0) {
-    const base = Math.min(...parents[pitEntry].filter((p) => !isPit(p)).map((p) => dist[p]));
-    for (let n = pitEntry; n !== undefined; n = children[n].find(isPit)) {
-      dist[n] = base + 1 + pit.length; // can exceed the lap: the exit crosses the line
-      pit.push(n);
-    }
-  }
+  if (pitEntry >= 0) for (let n = pitEntry; n !== undefined; n = children[n].find(isPit)) pit.push(n);
   const boxes = pit.filter((n) => attributes.has(n));
-  const pitEntryDist = pit.length ? dist[pit[0]] - 1 : null; // last track square before the pit lane
 
   // Curves: connected squares of the same curve type.
   const curves = [];
@@ -102,14 +95,122 @@ export function loadTrack(name) {
     curves.push(curve);
   }
 
+  const { laneShift, straightChild, neighbours } = computeLanes(squares, children, parents, curveIdx, pitFlag);
+  const lap = computePositions(dist, squares, children, laneShift, curveIdx, attributes, pitFlag);
+  if (pit.length) {
+    const entry = Math.max(...parents[pit[0]].filter((p) => !isPit(p)).map((p) => dist[p]));
+    pit.forEach((n, i) => { dist[n] = entry + 0.5 + i; }); // can exceed the lap: the exit crosses the line
+  }
+  const pitEntryDist = pit.length ? dist[pit[0]] - 0.5 : null; // last track square before the pit lane
+
   const track = {
     name, size, children, dist, lap, curves, curveIdx, pit, boxes, pitEntryDist, isPit,
+    laneShift, straightChild, neighbours,
     grid: grid.sort((a, b) => dist[b] - dist[a]), // pole position first
     curveAt: (n) => (curveIdx[n] >= 0 ? curves[curveIdx[n]] : null),
     isStraight: (n) => curveIdx[n] < 0 && !pitFlag[n],
   };
   computeRoom(track);
   return track;
+}
+
+// Lanes, from the square positions on the board.
+//   laneShift[n][i]  for the link n -> children[n][i]: 0 keeps the lane, +1 or
+//                    -1 changes lane to one side or the other (straights only;
+//                    links in and out of curves follow the arrows and are 0)
+//   straightChild[n] the next square in the same lane
+//   neighbours[n]    squares next to or in front of n (for collisions)
+function computeLanes(squares, children, parents, curveIdx, pitFlag) {
+  const size = squares.length;
+  const laneShift = children.map((list) => list.map(() => 0));
+  const straightChild = new Array(size).fill(-1);
+  const neighbours = Array.from({ length: size }, () => []);
+  const centre = (list) => [
+    list.reduce((sum, n) => sum + squares[n].x, 0) / list.length,
+    list.reduce((sum, n) => sum + squares[n].y, 0) / list.length,
+  ];
+  for (let n = 0; n < size; n++) {
+    if (pitFlag[n]) continue;
+    const next = children[n].filter((c) => !pitFlag[c]);
+    if (!next.length) continue;
+    // direction of travel: from the squares before to the squares after
+    const before = parents[n].filter((p) => !pitFlag[p]);
+    const [fx, fy] = before.length ? centre(before) : [squares[n].x, squares[n].y];
+    const [tx, ty] = centre(next);
+    const dx = tx - fx;
+    const dy = ty - fy;
+    const angle = (c) => {
+      const vx = squares[c].x - squares[n].x;
+      const vy = squares[c].y - squares[n].y;
+      return { cos: (vx * dx + vy * dy) / (Math.hypot(vx, vy) * Math.hypot(dx, dy) || 1), side: Math.sign(dx * vy - dy * vx) };
+    };
+    const straight = next.reduce((a, b) => (angle(b).cos > angle(a).cos ? b : a));
+    straightChild[n] = straight;
+    const onStraight = (x) => curveIdx[x] < 0;
+    children[n].forEach((c, i) => {
+      if (c !== straight && !pitFlag[c] && onStraight(n) && onStraight(c)) laneShift[n][i] = angle(c).side || 1;
+    });
+    const near = new Set(next);
+    for (const p of before) for (const s of children[p]) if (s !== n && !pitFlag[s]) near.add(s);
+    neighbours[n] = [...near];
+  }
+  return { laneShift, straightChild, neighbours };
+}
+
+// Position of every square along the lap, in squares from the finish line,
+// so that cars level with each other have the same position: +1 along a lane,
+// +0.5 changing lane (lanes are staggered), and in corners the distances
+// given in the track file (attributes), measured from the corner's start.
+// Fills `dist` and returns the length of the lap.
+function computePositions(dist, squares, children, laneShift, curveIdx, attributes, pitFlag) {
+  const size = squares.length;
+  dist.fill(-1);
+  const done = new Uint8Array(size);
+  let frontier = [];
+  squares.forEach((s, n) => { if (s.finish) { dist[n] = 0; frontier.push(n); } });
+  let max = 0;
+  while (frontier.length) {
+    // a straight: shortest distances, stopping at corners
+    const open = [...frontier];
+    const entries = new Set();
+    while (open.length) {
+      let i = 0;
+      for (let j = 1; j < open.length; j++) if (dist[open[j]] < dist[open[i]]) i = j;
+      const n = open.splice(i, 1)[0];
+      if (done[n]) continue;
+      done[n] = 1;
+      max = Math.max(max, dist[n]);
+      children[n].forEach((c, k) => {
+        if (pitFlag[c] || done[c]) return;
+        if (curveIdx[c] >= 0) { entries.add(c); return; }
+        const d = dist[n] + (laneShift[n][k] ? 0.5 : 1);
+        if (dist[c] < 0 || d < dist[c]) { dist[c] = d; open.push(c); }
+      });
+    }
+    // the corner (or corners, with no straight between them) that follows
+    const corner = [];
+    for (const stack = [...entries]; stack.length;) {
+      const n = stack.pop();
+      if (done[n]) continue;
+      done[n] = 1;
+      corner.push(n);
+      for (const c of children[n]) if (!done[c] && !pitFlag[c] && curveIdx[c] >= 0) stack.push(c);
+    }
+    if (!corner.length) break;
+    const base = max + 0.5;
+    for (const n of corner) dist[n] = base + (attributes.get(n) ?? 0);
+    const end = Math.max(...corner.map((n) => dist[n]));
+    max = Math.max(max, end);
+    frontier = [];
+    for (const n of corner) {
+      for (const c of children[n]) {
+        if (done[c] || pitFlag[c] || curveIdx[c] >= 0 || frontier.includes(c)) continue;
+        dist[c] = end + 0.5;
+        frontier.push(c);
+      }
+    }
+  }
+  return max + 1;
 }
 
 // For every square, how far a car can move and still stop where it has to.
