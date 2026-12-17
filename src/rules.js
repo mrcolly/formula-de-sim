@@ -55,7 +55,10 @@ export function officialRules() {
 export const HOUSE_RULES = {
   'straight-stop': { straightStop: true },
   'stop-counts-after-corner': { stopCountsAfterCorner: true },
+  'pit-fixed-3': { pit: 'fixed', pitSpeed: 3 },
   'pit-fixed-4': { pit: 'fixed', pitSpeed: 4 },
+  'pit-fixed-5': { pit: 'fixed', pitSpeed: 5 },
+  'pit-fixed-6': { pit: 'fixed', pitSpeed: 6 },
   'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
   'pit-timed': { pit: 'timed' },
   'half-tyres': { tyreRefill: 'half' },

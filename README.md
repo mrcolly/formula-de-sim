@@ -69,7 +69,7 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | --- | --- |
 | `straight-stop` | after a corner, a car must end a turn on the straight before the next corner (overshooting costs tyres like a corner). Leaving a corner by paying tyres waives it |
 | `stop-counts-after-corner` | the stop at the end of a move from one corner into the next counts |
-| `pit-fixed-4`, `pit-fixed-7` | the move ends on the first pit square, then 4 (or 7) squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there for a turn |
+| `pit-fixed-3` … `pit-fixed-7` | the move ends on the first pit square, then 3, 4, 5, 6 or 7 squares per turn, no dice. Passing your box: tyres back and black die, 11-20 stops you there for a turn |
 | `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit in 4th |
 | `half-tyres` | a stop gives back only half of the starting tyres |
 | `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |

@@ -39,7 +39,10 @@ export const FIELDS = {
 export const SCENARIOS = {
   'official': [],
   'straight-stop': ['straight-stop'],
+  'straight-stop, pit fixed 3': ['straight-stop', 'pit-fixed-3'],
   'straight-stop, pit fixed 4': ['straight-stop', 'pit-fixed-4'],
+  'straight-stop, pit fixed 5': ['straight-stop', 'pit-fixed-5'],
+  'straight-stop, pit fixed 6': ['straight-stop', 'pit-fixed-6'],
   'straight-stop, pit fixed 7': ['straight-stop', 'pit-fixed-7'],
   'straight-stop, pit timed': ['straight-stop', 'pit-timed'],
   'straight-stop, pit timed, half tyres': ['straight-stop', 'pit-timed', 'half-tyres'],
