@@ -69,7 +69,7 @@ async function init() {
   });
   new ResizeObserver(() => { view = race && layout(race.track); draw(); }).observe(ui.canvas);
   showSpeed();
-  showRules();
+  setRules(['straight-stop']); // how the group plays
   await newRace();
   requestAnimationFrame(loop);
 }

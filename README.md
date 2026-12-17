@@ -9,7 +9,7 @@ set-ups win, with the official rules or with your house rules.
 Needs Node.js 18 or later, no dependencies. Races run in parallel on every CPU core.
 
 ```sh
-npm run sim                                        # every scenario, random tracks, 2 laps, 400 races each
+npm run sim                                        # every scenario, random tracks, 3 laps, 400 races each
 npm run sim -- --scenarios official straight-stop --races 1000
 npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules (as many as you like)
 npm run sim -- --field cars                        # compare car set-ups
@@ -45,8 +45,6 @@ tyre points spent and spins, by bot. With pit stops it also
 shows the average position of the cars that pitted, by box.
 
 ## Rules
-
-The group's proposals for house rules, simulated: [docs/house-rules-study.md](docs/house-rules-study.md).
 
 `src/rules.js` holds the **official advanced rules** (Formula D rulebook, 2011
 edition) and the **house rules**, each a named set of changes on top of them.
@@ -95,7 +93,7 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | `pit-restart-2` | official pits, but leaving the box on 1-10 rolls the 2nd gear die and the car leaves in 2nd |
 | `pit-ghost` | with the other pit rules: cars in the pit lane are ghosts, they never block each other (the lane can always be entered, nobody waits behind anybody) |
 | `half-tyres` | a stop gives back only half of the starting tyres |
-| `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |
+| `technical-pit`, `no-pits`, `two-laps`, `no-slipstream`, `no-collisions` | as the names say |
 
 House rules combine freely, in any number, except two that change the same
 setting (two pit rules, say): `buildRules()` refuses those, and the GUI swaps

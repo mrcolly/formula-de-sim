@@ -98,7 +98,9 @@ test('pit stops are allowed at the end of every lap but the last', () => {
   assert.equal(canPit(race, car), true);
   car.pittedLap = 0;
   assert.equal(canPit(race, car), false);
-  car.laps = 1; // last lap of 2
+  car.laps = 1; // second lap of 3: a second stop is allowed
+  assert.equal(canPit(race, car), true);
+  car.laps = 2; // last lap
   car.pittedLap = null;
   assert.equal(canPit(race, car), false);
   assert.equal(canPit(makeRace(['no-pits']), car), false);

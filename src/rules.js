@@ -4,7 +4,7 @@
 /** Official advanced rules (Formula D rulebook, 2011 edition). */
 export function officialRules() {
   return {
-    laps: 2,
+    laps: 3, // the group always plays 3 laps
     // Black die at the start: 1 stalls (wait a turn), 20 jumps 4 squares.
     startRoll: true,
     // Brake points usable in one move (official: no limit, 1 per square).
@@ -80,7 +80,7 @@ export const HOUSE_RULES = {
   'half-tyres': { tyreRefill: 'half' },
   'technical-pit': { technicalPit: 2 },
   'no-pits': { pit: 'none' },
-  'three-laps': { laps: 3 },
+  'two-laps': { laps: 2 },
   'no-slipstream': { slipstream: false },
   'no-collisions': { collisions: false, damageMarkers: false },
 };
@@ -103,7 +103,7 @@ export const HOUSE_RULE_TEXT = {
   'half-tyres': 'a stop gives back half of the starting tyres',
   'technical-pit': 'pit stops also repair, 2 points for the race',
   'no-pits': 'no pit stops',
-  'three-laps': '3 laps',
+  'two-laps': '2 laps instead of 3',
   'no-slipstream': 'no slipstream',
   'no-collisions': 'no collisions and no damage markers',
 };

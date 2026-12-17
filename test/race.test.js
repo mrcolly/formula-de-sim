@@ -37,19 +37,20 @@ test('every car set-up follows the construction rule', () => {
 
 test('house rules override the official rules', () => {
   assert.equal(officialRules().straightStop, false);
-  const rules = buildRules(['straight-stop', 'pit-fixed-4'], { laps: 3 });
+  const rules = buildRules(['straight-stop', 'pit-fixed-4'], { laps: 4 });
   assert.equal(rules.straightStop, true);
   assert.equal(rules.pit, 'fixed');
   assert.equal(rules.pitSpeed, 4);
-  assert.equal(rules.laps, 3);
+  assert.equal(rules.laps, 4);
   assert.throws(() => buildRules(['no-such-rule']));
 });
 
 test('house rules combine freely, but not two that change the same setting', () => {
-  const rules = buildRules(['straight-stop', 'pit-fixed-7', 'pit-ghost', 'half-tyres', 'three-laps']);
+  const rules = buildRules(['straight-stop', 'pit-fixed-7', 'pit-ghost', 'half-tyres', 'two-laps']);
   assert.equal(rules.pitSpeed, 7);
   assert.equal(rules.pitGhost, true);
-  assert.equal(rules.laps, 3);
+  assert.equal(rules.laps, 2);
+  assert.equal(buildRules().laps, 3);
   assert.equal(conflict('pit-fixed-4', 'pit-fixed-7'), 'pitSpeed');
   assert.equal(conflict('pit-fixed-4', 'pit-timed'), 'pit');
   assert.equal(conflict('pit-fixed-4', 'pit-ghost'), null);
