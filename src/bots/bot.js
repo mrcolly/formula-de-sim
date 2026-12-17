@@ -183,7 +183,7 @@ export class Bot {
     value -= this.cachedNextTurnRisk(race, car, end, nextGear, wear, cache);
     if (wantPit && track.isPit(end)) value += 500;
     else if (wantPit && this.passesPitEntry(race, car, end)) value -= 200; // rather wait behind
-    if (rules.pit === 'official' && end === car.box) value += 5; // the box stop ends the move early
+    if ((rules.pit === 'official' || rules.pit === 'box-fixed') && end === car.box) value += 5; // the box stop ends the move early
     return value;
   }
 

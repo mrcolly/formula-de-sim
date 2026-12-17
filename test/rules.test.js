@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { BalancedBot, OneOverBot, SimpleBot, SmartBot } from '../src/bots/index.js';
 import { FIELDS } from '../src/config.js';
 import { AVG, DICE, createRng } from '../src/dice.js';
-import { canPit, driveLane, enterPits, leaveBox, refill } from '../src/pits.js';
+import { canPit, driveLane, enterPits, leaveBox, playPitTurn, refill } from '../src/pits.js';
 import { Race } from '../src/race.js';
 import { buildRules, downshiftCost } from '../src/rules.js';
 import { listTracks, loadTrack } from '../src/track.js';
@@ -204,6 +204,26 @@ test('fixed pits: the move ends on the first pit square', () => {
   assert.equal(early.get(portugal.pit[0]).squares, 1);
 });
 
+test('box-fixed pits: dice to the own box, then pitSpeed squares a turn to the exit', () => {
+  const race = makeRace(['pit-box-fixed-5']);
+  const car = race.cars[0];
+  car.box = portugal.pit[4];
+  place(car, beforePit(portugal), { gear: 4 });
+  const { early } = race.moves(car, 12, true);
+  assert.ok(!early.has(portugal.pit[0]), 'the move goes on past the pit entry');
+  assert.ok(early.has(car.box), 'the move ends at the own box');
+  car.node = car.box;
+  car.state = 'lane';
+  enterPits(race, car, car.box);
+  assert.equal(car.state, 'box');
+  race.blackDie = () => 3;
+  leaveBox(race, car);
+  assert.equal(portugal.pit.indexOf(car.node), 9);
+  assert.equal(car.state, 'lane');
+  playPitTurn(race, car); // 4 squares to the end of the lane, the 5th on the track
+  assert.ok(!portugal.pit.includes(car.node), 'out of the pit lane');
+});
+
 test('the pit lane is entered and left two abreast', () => {
   for (const name of listTracks()) {
     const track = loadTrack(name);
@@ -374,7 +394,7 @@ test('missing two stops in a corner puts the car out', () => {
 
 // ---------- whole races ----------
 
-const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6'], ['pit-fixed-6', 'pit-ghost']];
+const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6'], ['pit-fixed-6', 'pit-ghost'], ['pit-box-fixed-5']];
 
 for (const house of MODES) {
   test(`no two moving cars (but ghosts) ever share a square, and pitting cars get their tyres (${house.join(', ') || 'official'})`, () => {

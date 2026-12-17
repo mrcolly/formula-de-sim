@@ -190,6 +190,7 @@ export function pitCost(race) {
     case 'none': return Infinity;
     case 'timed': return (rules.pitWait + longStop + 0.5) * V - lane;
     case 'fixed': return (lane / rules.pitSpeed + 1 + longStop) * V - lane;
+    case 'box-fixed': return (lane / 2 / rules.pitSpeed + 1 + longStop + 0.5) * V - lane; // dice to the box, fixed after
     default: return (1 + longStop + 0.5) * V - lane / 2; // official: the move ends at the box, then the black die
   }
 }

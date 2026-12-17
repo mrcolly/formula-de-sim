@@ -43,6 +43,10 @@ export function officialRules() {
     //             pitSpeed squares per turn without dice to the own box, a
     //             fast or slow stop there (fast on 1-10: pitSpeed squares),
     //             then pitSpeed squares a turn to the exit
+    //   box-fixed: (house) into the lane and to the own box as the official
+    //             rule (dice, the move ends at the box); from the box on,
+    //             pitSpeed squares a turn without dice to the exit (fast stop
+    //             on 1-10: pitSpeed squares)
     //   timed:    (house) the move ends on the first pit square, tyres back,
     //             skip pitWait turns (one more on 11-20), then start from the
     //             pit exit
@@ -73,6 +77,10 @@ export const HOUSE_RULES = {
   'pit-fixed-5': { pit: 'fixed', pitSpeed: 5 },
   'pit-fixed-6': { pit: 'fixed', pitSpeed: 6 },
   'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
+  'pit-box-fixed-4': { pit: 'box-fixed', pitSpeed: 4 },
+  'pit-box-fixed-5': { pit: 'box-fixed', pitSpeed: 5 },
+  'pit-box-fixed-6': { pit: 'box-fixed', pitSpeed: 6 },
+  'pit-box-fixed-7': { pit: 'box-fixed', pitSpeed: 7 },
   'pit-timed': { pit: 'timed', pitWait: 1 },
   'pit-timed-2': { pit: 'timed', pitWait: 2 },
   'pit-restart-2': { boxExitGear: 2 },
@@ -96,6 +104,10 @@ export const HOUSE_RULE_TEXT = {
   'pit-fixed-5': 'pit lane: 5 squares a turn, no dice',
   'pit-fixed-6': 'pit lane: 6 squares a turn, no dice',
   'pit-fixed-7': 'pit lane: 7 squares a turn, no dice',
+  'pit-box-fixed-4': 'dice to the own box, then 4 squares a turn, no dice, to the exit',
+  'pit-box-fixed-5': 'dice to the own box, then 5 squares a turn, no dice, to the exit',
+  'pit-box-fixed-6': 'dice to the own box, then 6 squares a turn, no dice, to the exit',
+  'pit-box-fixed-7': 'dice to the own box, then 7 squares a turn, no dice, to the exit',
   'pit-timed': 'pit stop: skip a turn (two on 11-20), out at the pit exit',
   'pit-timed-2': 'pit stop: skip two turns (three on 11-20), out at the pit exit',
   'pit-restart-2': 'restart after a pit stop in 2nd gear at most (not 4th)',

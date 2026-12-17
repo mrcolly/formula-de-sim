@@ -25,7 +25,7 @@ export function findMoves(race, car, maxSquares, wantPit, { from = car.node, pat
   const alongside = squaresAlongside(track, taken);
   const mayEnterPits = wantPit || track.isPit(from);
   const stopsOnPitEntry = rules.pit === 'fixed' || rules.pit === 'timed';
-  const ownBox = rules.pit === 'official' && car.pittedLap !== car.laps ? car.box : null;
+  const ownBox = (rules.pit === 'official' || rules.pit === 'box-fixed') && car.pittedLap !== car.laps ? car.box : null;
 
   const byDistance = [new Map([[from, path]])];
   const early = new Map();

@@ -73,6 +73,10 @@ export const SCENARIOS = {
   'pit fixed 5': [...GROUP, 'pit-fixed-5'],
   'pit fixed 6': [...GROUP, 'pit-fixed-6'],
   'pit fixed 7': [...GROUP, 'pit-fixed-7'],
+  'box, then fixed 4': [...GROUP, 'pit-box-fixed-4'],
+  'box, then fixed 5': [...GROUP, 'pit-box-fixed-5'],
+  'box, then fixed 6': [...GROUP, 'pit-box-fixed-6'],
+  'box, then fixed 7': [...GROUP, 'pit-box-fixed-7'],
   'pit fixed 4, ghost': [...GROUP, 'pit-fixed-4', 'pit-ghost'],
   'pit fixed 6, ghost': [...GROUP, 'pit-fixed-6', 'pit-ghost'],
 };
