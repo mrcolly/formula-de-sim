@@ -1,18 +1,18 @@
 // The field of bots and the pit stop rule variants to compare.
 
-import { AggressiveBot, BalancedBot, CautiousBot } from './bots/index.js';
+import { AggressiveBot, BalancedBot, BurnAndPitBot, CautiousBot, OneOverBot } from './bots/index.js';
 
 // One bot per car. pit: 'never' | 'once' (first chance) | 'worn' (tyres <= pitTyres)
 export function createField() {
   return [
-    new CautiousBot({ name: 'cautious, never pits', pit: 'never' }),
-    new BalancedBot({ name: 'balanced, never pits', pit: 'never' }),
-    new AggressiveBot({ name: 'aggressive, never pits', pit: 'never' }),
-    new CautiousBot({ name: 'cautious, always pits', pit: 'once' }),
-    new BalancedBot({ name: 'balanced, always pits', pit: 'once' }),
-    new AggressiveBot({ name: 'aggressive, always pits', pit: 'once' }),
-    new BalancedBot({ name: 'balanced, pits if tyres <= 1', pit: 'worn', pitTyres: 1 }),
+    new CautiousBot({ name: 'cautious, never pits' }),
+    new BalancedBot({ name: 'balanced, never pits' }),
+    new AggressiveBot({ name: 'aggressive, never pits' }),
     new AggressiveBot({ name: 'aggressive, pits if tyres <= 2', pit: 'worn', pitTyres: 2 }),
+    new OneOverBot({ name: 'one over, never pits' }),
+    new OneOverBot({ name: 'one over, pits if tyres <= 1', pit: 'worn', pitTyres: 1 }),
+    new OneOverBot({ name: 'one over, always pits', pit: 'once' }),
+    new BurnAndPitBot({ name: 'burn tyres, then pit' }),
   ];
 }
 

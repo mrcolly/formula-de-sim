@@ -3,4 +3,6 @@ export { Bot } from './bot.js';
 export { CautiousBot } from './cautious.js';
 export { BalancedBot } from './balanced.js';
 export { AggressiveBot } from './aggressive.js';
+export { OneOverBot } from './one-over.js';
+export { BurnAndPitBot } from './burn-and-pit.js';
 export { SimpleBot } from './simple.js';

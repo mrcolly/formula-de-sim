@@ -82,6 +82,7 @@ export function loadTrack(name) {
     }
   }
   const boxes = pit.filter((n) => attributes.has(n));
+  const pitEntryDist = pit.length ? dist[pit[0]] - 1 : null; // last track square before the pit lane
 
   // Curves: connected squares of the same curve type.
   const curves = [];
@@ -102,7 +103,7 @@ export function loadTrack(name) {
   }
 
   const track = {
-    name, size, children, dist, lap, curves, curveIdx, pit, boxes, isPit,
+    name, size, children, dist, lap, curves, curveIdx, pit, boxes, pitEntryDist, isPit,
     grid: grid.sort((a, b) => dist[b] - dist[a]), // pole position first
     curveAt: (n) => (curveIdx[n] >= 0 ? curves[curveIdx[n]] : null),
     isStraight: (n) => curveIdx[n] < 0 && !pitFlag[n],

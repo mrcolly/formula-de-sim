@@ -69,11 +69,15 @@ chooseMove(race, car, gear, roll, moves)  // where to end with this roll?
 `Bot` (`src/bots/bot.js`) does it with an expected-value search: it scores
 every square it could reach (squares gained, wear points spent, risk of not
 being able to stop at the next curve) and picks the gear with the best
-average over the die faces. The included bots only change its options:
+average over the die faces. Most included bots only change its options or override `tyreCost()`:
 
 - `CautiousBot`: a tyre point is worth 8 squares
 - `BalancedBot`: 4 squares
 - `AggressiveBot`: 2 squares, burns tyres to keep speed
+- `OneOverBot`: happily leaves curves one square long (one tyre point, and
+  with the straight stop rule it saves the stop on the straight), never more
+- `BurnAndPitBot`: treats tyres as free while it still has its pit stop to
+  make, pits when they are almost gone, then drives normally
 - `SimpleBot`: an example with its own gear logic (highest gear whose top roll
   is still safe)
 

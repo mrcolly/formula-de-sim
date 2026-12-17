@@ -97,14 +97,28 @@ export class Bot {
     const stopsAfter = curve < 0 ? 0 : curve === car.curve ? car.stops + 1 : 1;
 
     let value = race.gain(car, end) + this.speedBonus * AVG[gear];
-    value -= this.tyreWeight * loss;
+    value -= this.tyreCost(loss);
     value -= this.wearCost(car, 'brakes', brakes + (cost.brakes ?? 0));
     value -= this.wearCost(car, 'gearbox', cost.gearbox ?? 0);
     value -= this.wearCost(car, 'engine', cost.engine ?? 0);
     value -= this.engineRisk(gear, wear.engine);
     value -= this.nextTurnRisk(race, car, end, gear, wear, stopsAfter);
     if (wantPit && track.isPit(end)) value += 500;
+    else if (wantPit && this.passesPitEntry(race, car, end)) value -= 200; // rather wait behind
     return value;
+  }
+
+  /** Would moving to `end` take the car past the pit entry without entering? */
+  passesPitEntry(race, car, end) {
+    const { track } = race;
+    if (track.isPit(car.node) || track.isPit(end)) return false;
+    const toEntry = (track.pitEntryDist - track.dist[car.node] + track.lap) % track.lap;
+    return race.gain(car, end) > toEntry;
+  }
+
+  /** Value, in squares, of the tyre points lost in one move. */
+  tyreCost(points) {
+    return this.tyreWeight * points;
   }
 
   /** Wear points get more precious as they run out. */
@@ -155,7 +169,7 @@ export class Bot {
         const over = Math.max(1, face - brakes) - room;
         if (over <= 0) continue;
         if (!tyresCanPay || over > wear.tyres) risk += p * -OUT / 2;
-        else risk += p * (1.5 * over * this.tyreWeight + 2 * Math.min(brakes, face - room));
+        else risk += p * (1.5 * this.tyreCost(over) + 2 * Math.min(brakes, face - room));
       }
       best = Math.min(best, risk);
     }
