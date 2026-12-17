@@ -71,6 +71,12 @@ export class Race {
     this.cars = bots.map((bot, i) => newCar(i, bot, track.grid[i], boxes.length ? boxes[i % boxes.length] : null, rules.technicalPit));
     this.turn = 0;
     this.finishers = [];
+    this.onEvent = null; // optional (type, car, details) => {}, to watch a race (the GUI)
+  }
+
+  /** Tells the watcher, if any, what just happened: roll, stall, jump, slipstream, spin, damage, pit, out, finish. */
+  emit(type, car, details = {}) {
+    this.onEvent?.(type, car, details);
   }
 
   // ---------- questions bots can ask ----------
@@ -143,6 +149,7 @@ export class Race {
     const moves = this.moves(car, MAX_SQUARES[car.gear], wantPit);
     this.shift(car, car.bot.chooseGear(this, car, moves));
     const roll = this.rng.pick(DICE[car.gear]);
+    this.emit('roll', car, { gear: car.gear, roll });
     this.checkEngines(car, roll);
     if (!this.isRacing(car)) return;
 
@@ -160,8 +167,12 @@ export class Race {
     car.started = true;
     if (!this.rules.startRoll) return false;
     const roll = this.blackDie();
-    if (roll === 1) return true;
+    if (roll === 1) {
+      this.emit('stall', car);
+      return true;
+    }
     if (roll === 20) {
+      this.emit('jump', car);
       this.forcedMove(car, 4, 1);
       return true;
     }
@@ -191,6 +202,7 @@ export class Race {
       const options = this.slipstreamOptions(car, move);
       const pick = options.length ? car.bot.chooseSlipstream(this, car, car.gear, move, options) : null;
       if (!pick) break;
+      this.emit('slipstream', car, { squares: pick.squares - move.squares });
       move = pick;
     }
     return move;
@@ -251,6 +263,7 @@ export class Race {
       car.spun = true;
       car.gear = 1;
       car.spins++;
+      this.emit('spin', car);
     }
 
     for (let i = 0; i < path.markers && this.isRacing(car); i++) {
@@ -288,6 +301,7 @@ export class Race {
   /** One wear point lost; body and engine damage leave a marker on the track. */
   damage(car, part) {
     car.wear[part]--;
+    this.emit('damage', car, { part });
     if (part === 'body' || part === 'engine') this.placeMarker(car.node);
     if (car.wear[part] <= 0) this.retire(car, part);
   }
@@ -301,6 +315,7 @@ export class Race {
     car.state = 'out';
     car.outReason = reason;
     this.placeMarker(car.node);
+    this.emit('out', car, { reason });
   }
 
   finish(car) {
@@ -308,20 +323,38 @@ export class Race {
     car.finishedTurn = this.turn;
     car.finishDist = this.track.dist[car.node];
     this.finishers.push(car);
+    this.emit('finish', car, { position: this.finishers.length });
   }
 
   // ---------- race ----------
 
   /** Plays the race and returns the cars in finishing order (retired cars last). */
   run(maxTurns = 300) {
+    for (const _ of this.play(maxTurns));
+    return this.standings();
+  }
+
+  /**
+   * Plays the race one car's turn at a time: yields { turn, car } after each,
+   * so a watcher can show the race as it goes.
+   */
+  *play(maxTurns = 300) {
     while (this.turn < maxTurns) {
       this.turn++;
       const racing = this.cars.filter((c) => this.isRacing(c));
       if (!racing.length) break;
       // cars in the pits play last; otherwise the leader first, the higher gear first when level
       racing.sort((a, b) => this.inPits(a) - this.inPits(b) || this.progress(b) - this.progress(a) || b.gear - a.gear);
-      for (const car of racing) if (this.isRacing(car)) this.playTurn(car);
+      for (const car of racing) {
+        if (!this.isRacing(car)) continue;
+        this.playTurn(car);
+        yield { turn: this.turn, car };
+      }
     }
+  }
+
+  /** The cars in order: finished, then racing by progress, then retired. */
+  standings() {
     const byFinish = (a, b) => a.finishedTurn - b.finishedTurn || b.finishDist - a.finishDist;
     const byProgress = (a, b) => (a.state === 'out') - (b.state === 'out') || this.progress(b) - this.progress(a);
     return [...this.finishers].sort(byFinish).concat(this.cars.filter((c) => c.state !== 'finished').sort(byProgress));

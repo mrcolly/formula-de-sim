@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Formula Dé race viewer</title>
+  <link rel="stylesheet" href="/gui/style.css">
+</head>
+<body>
+  <header>
+    <h1>Formula Dé <span>race viewer</span></h1>
+    <form id="setup">
+      <label>Track <select id="track"><option value="random">random</option></select></label>
+      <label>Rules <select id="scenario"></select></label>
+      <label>Field <select id="field"></select></label>
+      <label>Laps <input id="laps" type="number" min="1" max="5" value="2"></label>
+      <label>Seed <input id="seed" type="number" min="1" value="1"></label>
+      <button type="button" id="dice" title="A new random seed">Random seed</button>
+      <button type="submit" id="new">New race</button>
+    </form>
+  </header>
+
+  <main>
+    <section id="board">
+      <canvas id="canvas"></canvas>
+      <div id="controls">
+        <button id="play" title="Play / pause (space)">▶</button>
+        <button id="step" title="One move (→)">Step</button>
+        <label class="speed">Speed <input id="speed" type="range" min="0" max="100" value="30"> <output id="speedValue"></output></label>
+        <span id="status"></span>
+      </div>
+    </section>
+
+    <aside>
+      <table id="drivers">
+        <thead>
+          <tr>
+            <th>Pos</th><th>Car</th><th class="bot">Bot</th><th title="Gear">Gear</th><th title="Lap">Lap</th>
+            <th title="Tyres">Tyr</th><th title="Brakes">Brk</th><th title="Gearbox">Box</th>
+            <th title="Body">Body</th><th title="Engine">Eng</th><th title="Road handling">Hdl</th>
+            <th title="Pit stops">Pits</th><th title="Last roll">Roll</th><th>State</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <h2>Race log</h2>
+      <ol id="log"></ol>
+    </aside>
+  </main>
+
+  <script type="module" src="/gui/app.js"></script>
+</body>
+</html>

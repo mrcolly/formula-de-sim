@@ -29,6 +29,7 @@ export function refill(race, car) {
   car.wear.tyres = race.rules.tyreRefill === 'half' ? Math.min(full, car.wear.tyres + Math.ceil(full / 2)) : full;
   car.pits++;
   car.pittedLap = car.laps;
+  race.emit('pit', car, { tyres: car.wear.tyres });
   for (const part of car.reservoir > 0 ? car.bot.repairOrder(car) : []) {
     while (car.reservoir > 0 && car.wear[part] < car.setup[part]) {
       car.wear[part]++;

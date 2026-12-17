@@ -20,6 +20,20 @@ npm run sim -- --list                              # tracks, fields, scenarios, 
 npm test
 ```
 
+## Watch a race
+
+```sh
+npm run gui                 # then open http://localhost:8765 (--port to change it: npm run gui -- --port 8800)
+```
+
+A page to watch one race from above, move by move: the board with the cars,
+the corners with their stops, the pit lane and the damage markers, and a table
+with every driver's gear, lap, wear points, pit stops and last roll. Pick the
+track, the rules (any scenario), the field, the laps and the seed (the same
+seed gives the same race), then play, pause (space) or step (→) one move at a
+time; the speed goes from half a move to hundreds of moves per second. The race
+runs in the browser with the same engine as the simulator.
+
 Each race is played on a track drawn at random from the 39 boards, unless
 `--track` names one or more.
 
@@ -88,9 +102,11 @@ Add your own: a name and the settings it changes.
 | `src/wear.js` | brakes and tyres paid at the end of a move |
 | `src/pits.js` | pit stops, official and house rules |
 | `src/rules.js` | the official rules as settings, and the house rules |
-| `src/track.js` | loads a board: links, lanes, corners, positions along the lap |
+| `src/board.js` | builds a board from a track file: links, lanes, corners, positions along the lap |
+| `src/track.js` | reads the track files (Node.js) |
 | `src/bots/` | the players |
 | `src/simulate.js`, `src/batch.js` | the command line and the races in parallel |
+| `src/gui-server.js`, `gui/` | the race viewer |
 
 ## Cars
 

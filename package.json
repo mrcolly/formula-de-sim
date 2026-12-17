@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "sim": "node src/simulate.js",
+    "gui": "node src/gui-server.js",
     "test": "node --test test/"
   },
   "engines": {

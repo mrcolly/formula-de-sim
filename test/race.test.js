@@ -98,3 +98,28 @@ test('a blocked car pays brakes, then tyres, and is out from 7 squares', () => {
   assert.deepEqual(stopCost(race, car, 4, 10, 7, 8), { brakes: 3, tyres: 0 }); // braking by choice
   assert.equal(stopCost(race, car, 4, 10, 6, 8), null); // only 3 brake points
 });
+
+test('playing a race move by move gives the same race as run()', () => {
+  const play = (stepwise) => {
+    const rng = createRng(21);
+    const race = new Race(loadTrack('spa'), buildRules(['straight-stop', 'pit-fixed-6']), FIELDS.strategies(rng), rng);
+    if (!stepwise) return race.run().map((c) => [c.id, c.state, c.node, c.finishedTurn]);
+    const events = [];
+    race.onEvent = (type, car) => events.push([type, car.id]);
+    let moves = 0;
+    for (const { car } of race.play()) { moves++; assert.ok(car); }
+    assert.ok(moves > race.turn); // one yield per car turn
+    assert.ok(events.some(([type]) => type === 'roll'));
+    assert.equal(events.filter(([type]) => type === 'finish').length, race.finishers.length);
+    return race.standings().map((c) => [c.id, c.state, c.node, c.finishedTurn]);
+  };
+  assert.deepEqual(play(true), play(false));
+});
+
+test('every track square has a position on the board picture', () => {
+  for (const name of listTracks()) {
+    const track = loadTrack(name);
+    assert.equal(track.xy.length, track.size);
+    for (const [x, y] of track.xy) assert.ok(Number.isFinite(x) && Number.isFinite(y), name);
+  }
+});
