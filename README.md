@@ -46,6 +46,8 @@ shows the average position of the cars that pitted, by box.
 
 ## Rules
 
+The group's proposals for house rules, simulated: [docs/house-rules-study.md](docs/house-rules-study.md).
+
 `src/rules.js` holds the **official advanced rules** (Formula D rulebook, 2011
 edition) and the **house rules**, each a named set of changes on top of them.
 Scenarios in `src/config.js` combine house rules; `--house` picks them on the
