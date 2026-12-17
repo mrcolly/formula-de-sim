@@ -52,6 +52,7 @@ async function init() {
   ui.rules.open = window.innerWidth > 640;
   ui.form.addEventListener('input', () => ui.newRace.classList.add('pending'));
   for (const name of Object.keys(FIELDS)) ui.field.add(new Option(name, name));
+  ui.field.value = 'smart'; // the field for players who know the game
   ui.form.addEventListener('submit', (e) => { e.preventDefault(); newRace(); });
   ui.dice.addEventListener('click', () => { ui.seed.value = 1 + Math.floor(Math.random() * 99999); newRace(); });
   ui.play.addEventListener('click', togglePlay);
@@ -69,7 +70,7 @@ async function init() {
   });
   new ResizeObserver(() => { view = race && layout(race.track); draw(); }).observe(ui.canvas);
   showSpeed();
-  setRules(['straight-stop']); // how the group plays
+  setRules(['straight-stop', 'engine-boost']); // how the group plays
   await newRace();
   requestAnimationFrame(loop);
 }

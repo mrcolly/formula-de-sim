@@ -2,7 +2,7 @@
 // Runs many races for each rule scenario and compares the bots.
 //
 //   node src/simulate.js [--track random|name|name,name] [--races 400] [--laps n] [--seed 1]
-//                        [--field strategies|cars|mix] [--scenarios name ...]
+//                        [--field smart|strategies|cars|mix] [--scenarios name ...]
 //                        [--house rule ...] [--workers 4] [--list]
 //
 // Each race is on a track drawn at random (all of them by default).
@@ -16,7 +16,7 @@ import { HOUSE_RULE_TEXT } from './rules.js';
 import { listTracks, loadTrack } from './track.js';
 
 function parseArgs(argv) {
-  const args = { track: 'random', races: 400, seed: 1, field: 'strategies', workers: os.cpus().length };
+  const args = { track: 'random', races: 400, seed: 1, field: 'smart', workers: os.cpus().length };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--scenarios' || arg === '--house') {

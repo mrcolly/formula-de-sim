@@ -9,7 +9,7 @@ set-ups win, with the official rules or with your house rules.
 Needs Node.js 18 or later, no dependencies. Races run in parallel on every CPU core.
 
 ```sh
-npm run sim                                        # every scenario, random tracks, 3 laps, 400 races each
+npm run sim                                        # every scenario, smart bots, random tracks, 3 laps, 400 races each
 npm run sim -- --scenarios official straight-stop --races 1000
 npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules (as many as you like)
 npm run sim -- --field smart                       # the smart strategies, the field for good players

@@ -63,17 +63,16 @@ export const FIELDS = {
 };
 
 // Scenarios: house rules (see HOUSE_RULES in src/rules.js) on top of the official rules.
+// The house rules the group always plays with, then the pit rules to compare.
+const GROUP = ['straight-stop', 'engine-boost'];
 export const SCENARIOS = {
-  'official': [],
-  'straight-stop': ['straight-stop'],
-  'straight-stop, pit fixed 3': ['straight-stop', 'pit-fixed-3'],
-  'straight-stop, pit fixed 4': ['straight-stop', 'pit-fixed-4'],
-  'straight-stop, pit fixed 5': ['straight-stop', 'pit-fixed-5'],
-  'straight-stop, pit fixed 6': ['straight-stop', 'pit-fixed-6'],
-  'straight-stop, pit fixed 7': ['straight-stop', 'pit-fixed-7'],
-  'straight-stop, pit fixed 4, ghost': ['straight-stop', 'pit-fixed-4', 'pit-ghost'],
-  'straight-stop, pit fixed 6, ghost': ['straight-stop', 'pit-fixed-6', 'pit-ghost'],
-  'straight-stop, pit fixed 7, ghost': ['straight-stop', 'pit-fixed-7', 'pit-ghost'],
-  'straight-stop, pit timed': ['straight-stop', 'pit-timed'],
-  'straight-stop, pit timed, half tyres': ['straight-stop', 'pit-timed', 'half-tyres'],
+  'official': GROUP,
+  'restart in 2nd': [...GROUP, 'pit-restart-2'],
+  'restart in 3rd': [...GROUP, 'pit-restart-3'],
+  'pit fixed 4': [...GROUP, 'pit-fixed-4'],
+  'pit fixed 5': [...GROUP, 'pit-fixed-5'],
+  'pit fixed 6': [...GROUP, 'pit-fixed-6'],
+  'pit fixed 7': [...GROUP, 'pit-fixed-7'],
+  'pit fixed 4, ghost': [...GROUP, 'pit-fixed-4', 'pit-ghost'],
+  'pit fixed 6, ghost': [...GROUP, 'pit-fixed-6', 'pit-ghost'],
 };
