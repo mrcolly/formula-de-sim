@@ -73,13 +73,49 @@ export const HOUSE_RULES = {
   'no-collisions': { collisions: false, damageMarkers: false },
 };
 
-/** Official rules with the named house rules and extra overrides applied. */
+/** What each house rule does, in a line (for the GUI and --list). */
+export const HOUSE_RULE_TEXT = {
+  'straight-stop': 'after a corner, stop on the straight before the next one',
+  'stop-counts-after-corner': 'a stop made by moving from one corner into the next counts',
+  'pit-fixed-3': 'pit lane: 3 squares a turn, no dice',
+  'pit-fixed-4': 'pit lane: 4 squares a turn, no dice',
+  'pit-fixed-5': 'pit lane: 5 squares a turn, no dice',
+  'pit-fixed-6': 'pit lane: 6 squares a turn, no dice',
+  'pit-fixed-7': 'pit lane: 7 squares a turn, no dice',
+  'pit-timed': 'pit stop: skip a turn (two on 11-20), out at the pit exit',
+  'pit-ghost': 'cars in the pit lane never block each other',
+  'half-tyres': 'a stop gives back half of the starting tyres',
+  'technical-pit': 'pit stops also repair, 2 points for the race',
+  'no-pits': 'no pit stops',
+  'three-laps': '3 laps',
+  'no-slipstream': 'no slipstream',
+  'no-collisions': 'no collisions and no damage markers',
+};
+
+/**
+ * The setting two house rules both change to different values, or null if
+ * they can go together.
+ */
+export function conflict(a, b) {
+  const [x, y] = [HOUSE_RULES[a], HOUSE_RULES[b]];
+  return Object.keys(x).find((key) => key in y && x[key] !== y[key]) ?? null;
+}
+
+/**
+ * Official rules with the named house rules and extra overrides applied.
+ * House rules may be combined freely, but not two that change the same
+ * setting (pit-fixed-4 and pit-timed, say): that throws.
+ */
 export function buildRules(houseRules = [], overrides = {}) {
   const rules = officialRules();
-  for (const name of houseRules) {
+  houseRules.forEach((name, i) => {
     if (!HOUSE_RULES[name]) throw new Error(`Unknown house rule "${name}". Available: ${Object.keys(HOUSE_RULES).join(', ')}`);
+    for (const other of houseRules.slice(0, i)) {
+      const key = conflict(name, other);
+      if (key) throw new Error(`House rules "${other}" and "${name}" cannot go together: both change "${key}"`);
+    }
     Object.assign(rules, HOUSE_RULES[name]);
-  }
+  });
   return Object.assign(rules, overrides);
 }
 

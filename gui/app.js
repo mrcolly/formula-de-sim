@@ -5,7 +5,7 @@ import { buildTrack } from '../src/board.js';
 import { FIELDS, SCENARIOS } from '../src/config.js';
 import { createRng } from '../src/dice.js';
 import { Race } from '../src/race.js';
-import { buildRules } from '../src/rules.js';
+import { HOUSE_RULES, HOUSE_RULE_TEXT, buildRules, conflict } from '../src/rules.js';
 
 const CAR_COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#2bb5c8', '#d4a000', '#f032e6', '#7a5c2e', '#222f3e'];
 const SQUARE_COLORS = { straight: '#bcc3cc', 1: '#f2c14e', 2: '#f29e4c', 3: '#e4572e', pit: '#9dbbe0', box: '#5b8bc4' };
@@ -14,7 +14,8 @@ const MAX_LOG = 150;
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  form: $('setup'), track: $('track'), scenario: $('scenario'), field: $('field'), laps: $('laps'), seed: $('seed'),
+  form: $('setup'), track: $('track'), preset: $('preset'), field: $('field'), laps: $('laps'), seed: $('seed'),
+  rules: $('rules'), houseRules: $('houseRules'), rulesSummary: $('rulesSummary'), newRace: $('new'),
   dice: $('dice'), canvas: $('canvas'), play: $('play'), step: $('step'), speed: $('speed'), speedValue: $('speedValue'),
   status: $('status'), drivers: document.querySelector('#drivers tbody'), log: $('log'),
 };
@@ -28,14 +29,28 @@ let playing = false;
 let finished = false;
 let selected = null; // car id highlighted
 let lastMove = null; // { car, from, to }
-const lastRoll = new Map(); // car id -> "5th: 17"
+const lastRoll = new Map(); // car id -> last roll
+const chosen = new Set();   // house rules picked
 
 // ---------- set-up ----------
 
 async function init() {
   trackNames = await (await fetch('/api/tracks')).json();
   for (const name of trackNames) ui.track.add(new Option(name, name));
-  for (const name of Object.keys(SCENARIOS)) ui.scenario.add(new Option(name, name));
+  ui.preset.add(new Option('custom', ''));
+  for (const name of Object.keys(SCENARIOS)) ui.preset.add(new Option(name, name));
+  ui.preset.addEventListener('change', () => {
+    if (ui.preset.value) setRules(SCENARIOS[ui.preset.value]);
+  });
+  for (const name of Object.keys(HOUSE_RULES)) {
+    const chip = document.createElement('button');
+    Object.assign(chip, { type: 'button', className: 'chip', textContent: name, title: HOUSE_RULE_TEXT[name] ?? '' });
+    chip.dataset.rule = name;
+    chip.addEventListener('click', () => toggleRule(name));
+    ui.houseRules.append(chip);
+  }
+  ui.rules.open = window.innerWidth > 640;
+  ui.form.addEventListener('input', () => ui.newRace.classList.add('pending'));
   for (const name of Object.keys(FIELDS)) ui.field.add(new Option(name, name));
   ui.form.addEventListener('submit', (e) => { e.preventDefault(); newRace(); });
   ui.dice.addEventListener('click', () => { ui.seed.value = 1 + Math.floor(Math.random() * 99999); newRace(); });
@@ -54,6 +69,7 @@ async function init() {
   });
   new ResizeObserver(() => { view = race && layout(race.track); draw(); }).observe(ui.canvas);
   showSpeed();
+  showRules();
   await newRace();
   requestAnimationFrame(loop);
 }
@@ -69,7 +85,8 @@ async function newRace() {
   const rng = createRng(Number(ui.seed.value) || 1);
   const name = ui.track.value === 'random' ? rng.pick(trackNames) : ui.track.value;
   const track = buildTrack(name, await loadTrackText(name));
-  const rules = buildRules(SCENARIOS[ui.scenario.value], { laps: Number(ui.laps.value) || 2 });
+  const houseRules = pickedRules();
+  const rules = buildRules(houseRules, Number(ui.laps.value) ? { laps: Number(ui.laps.value) } : {});
   race = new Race(track, rules, rng.shuffle(FIELDS[ui.field.value](rng)), rng);
   race.onEvent = logEvent;
   turns = race.play();
@@ -79,8 +96,41 @@ async function newRace() {
   lastRoll.clear();
   ui.log.replaceChildren();
   view = layout(track);
-  log(0, null, `${name} · ${ui.scenario.value} · ${rules.laps} laps · seed ${ui.seed.value}`);
+  ui.newRace.classList.remove('pending');
+  log(0, null, `${name} · ${houseRules.join(', ') || 'official rules'} · ${rules.laps} laps · seed ${ui.seed.value}`);
   draw();
+}
+
+// ---------- house rules ----------
+
+/** The picked house rules, in the order of HOUSE_RULES. */
+function pickedRules() {
+  return Object.keys(HOUSE_RULES).filter((name) => chosen.has(name));
+}
+
+/** Picks a rule, dropping the ones that change the same setting; or drops it. */
+function toggleRule(name) {
+  if (chosen.has(name)) chosen.delete(name);
+  else {
+    for (const other of [...chosen]) if (conflict(name, other)) chosen.delete(other);
+    chosen.add(name);
+  }
+  showRules();
+}
+
+function setRules(names) {
+  chosen.clear();
+  names.forEach((name) => chosen.add(name));
+  showRules();
+}
+
+function showRules() {
+  for (const chip of ui.houseRules.children) chip.setAttribute('aria-pressed', String(chosen.has(chip.dataset.rule)));
+  const picked = pickedRules();
+  const preset = Object.keys(SCENARIOS).find((name) => SCENARIOS[name].length === picked.length && SCENARIOS[name].every((r) => chosen.has(r)));
+  ui.preset.value = preset ?? '';
+  ui.rulesSummary.textContent = picked.length ? picked.join(', ') : 'none (official rules)';
+  ui.newRace.classList.add('pending');
 }
 
 // ---------- playing ----------

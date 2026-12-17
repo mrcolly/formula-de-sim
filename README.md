@@ -11,7 +11,7 @@ Needs Node.js 18 or later, no dependencies. Races run in parallel on every CPU c
 ```sh
 npm run sim                                        # every scenario, random tracks, 2 laps, 400 races each
 npm run sim -- --scenarios official straight-stop --races 1000
-npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules
+npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules (as many as you like)
 npm run sim -- --field cars                        # compare car set-ups
 npm run sim -- --field mix --races 4000            # random strategy x set-up pairs
 npm run sim -- --track portugal --laps 3            # one track (Estoril)
@@ -29,7 +29,8 @@ npm run gui                 # then open http://localhost:8765 (--port to change 
 A page to watch one race from above, move by move: the board with the cars,
 the corners with their stops, the pit lane and the damage markers, and a table
 with every driver's gear, lap, wear points, pit stops and last roll. Pick the
-track, the rules (any scenario), the field, the laps and the seed (the same
+track, the house rules (any combination, or a preset scenario), the field, the
+laps (empty: from the rules) and the seed (the same
 seed gives the same race), then play, pause (space) or step (→) one move at a
 time; the speed goes from half a move to hundreds of moves per second. The race
 runs in the browser with the same engine as the simulator.
@@ -89,7 +90,12 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | `half-tyres` | a stop gives back only half of the starting tyres |
 | `technical-pit`, `no-pits`, `three-laps`, `no-slipstream`, `no-collisions` | as the names say |
 
-Add your own: a name and the settings it changes.
+House rules combine freely, in any number, except two that change the same
+setting (two pit rules, say): `buildRules()` refuses those, and the GUI swaps
+one for the other. `--laps` overrides the laps only when given.
+
+Add your own: a name and the settings it changes in `HOUSE_RULES`, and a line
+in `HOUSE_RULE_TEXT`.
 
 ### Where the code is
 

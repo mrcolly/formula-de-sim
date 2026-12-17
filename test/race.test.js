@@ -6,7 +6,7 @@ import { CAR_SETUPS, validateCar } from '../src/cars.js';
 import { FIELDS, SCENARIOS } from '../src/config.js';
 import { createRng } from '../src/dice.js';
 import { Race } from '../src/race.js';
-import { buildRules, officialRules } from '../src/rules.js';
+import { HOUSE_RULES, HOUSE_RULE_TEXT, buildRules, conflict, officialRules } from '../src/rules.js';
 import { listTracks, loadTrack } from '../src/track.js';
 import { spins, stopCost, tyreLoss } from '../src/wear.js';
 
@@ -43,6 +43,20 @@ test('house rules override the official rules', () => {
   assert.equal(rules.pitSpeed, 4);
   assert.equal(rules.laps, 3);
   assert.throws(() => buildRules(['no-such-rule']));
+});
+
+test('house rules combine freely, but not two that change the same setting', () => {
+  const rules = buildRules(['straight-stop', 'pit-fixed-7', 'pit-ghost', 'half-tyres', 'three-laps']);
+  assert.equal(rules.pitSpeed, 7);
+  assert.equal(rules.pitGhost, true);
+  assert.equal(rules.laps, 3);
+  assert.equal(conflict('pit-fixed-4', 'pit-fixed-7'), 'pitSpeed');
+  assert.equal(conflict('pit-fixed-4', 'pit-timed'), 'pit');
+  assert.equal(conflict('pit-fixed-4', 'pit-ghost'), null);
+  assert.throws(() => buildRules(['pit-fixed-4', 'pit-timed']), /cannot go together/);
+  assert.throws(() => buildRules(['no-pits', 'pit-fixed-6']), /cannot go together/);
+  for (const name of Object.keys(HOUSE_RULES)) assert.ok(HOUSE_RULE_TEXT[name], `${name} has no description`);
+  for (const houseRules of Object.values(SCENARIOS)) buildRules(houseRules); // every scenario is valid
 });
 
 for (const [name, houseRules] of Object.entries(SCENARIOS)) {

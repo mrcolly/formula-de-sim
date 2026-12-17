@@ -37,6 +37,15 @@ button {
 }
 button:hover { border-color: var(--muted); }
 #new, #play { background: var(--ink); color: #fff; border-color: var(--ink); }
+#new.pending { background: var(--accent); border-color: var(--accent); }
+
+#rules { width: 100%; }
+#rules summary { cursor: pointer; color: var(--muted); }
+#rulesSummary { color: var(--ink); margin-left: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { padding: 4px 11px; border-radius: 999px; font-size: 13px; }
+.chip[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 #play { min-width: 44px; }
 
 main { flex: 1; display: flex; min-height: 0; }
