@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { BalancedBot, OneOverBot, SimpleBot } from '../src/bots/index.js';
+import { BalancedBot, OneOverBot, SimpleBot, SmartBot } from '../src/bots/index.js';
+import { FIELDS } from '../src/config.js';
 import { AVG, DICE, createRng } from '../src/dice.js';
 import { canPit, driveLane, enterPits, leaveBox, refill } from '../src/pits.js';
 import { Race } from '../src/race.js';
@@ -403,4 +404,41 @@ test('a car never has negative wear points', () => {
   const race = new Race(portugal, buildRules(['straight-stop']), bots, rng);
   race.run();
   for (const car of race.cars) for (const [part, points] of Object.entries(car.wear)) assert.ok(points >= 0, `${part}: ${points}`);
+});
+
+// a track square just after the finish line
+const lapStart = portugal.dist.reduce((best, d, n) => (d >= 3 && !portugal.isPit(n) && portugal.curveIdx[n] < 0 && (best < 0 || d < portugal.dist[best]) ? n : best), -1);
+
+test('smart bot: stops when its tyres will not last, not when they will', () => {
+  const race = new Race(portugal, buildRules(['straight-stop']), [new SmartBot()], createRng(1));
+  const car = race.cars[0];
+  place(car, lapStart, { laps: 0 });
+  car.wear.tyres = 1; // just after the line, three laps to go, tyres nearly gone
+  assert.equal(car.bot.wantsPit(race, car), true);
+  car.wear.tyres = car.setup.tyres;
+  car.laps = 1;       // two laps to go on fresh tyres
+  assert.equal(car.bot.wantsPit(race, car), false);
+});
+
+test('smart bot: maxStops is respected and slow pit lanes put it off', () => {
+  const never = new Race(portugal, buildRules(['straight-stop']), [new SmartBot({ maxStops: 0 })], createRng(1));
+  const car = never.cars[0];
+  place(car, lapStart, { laps: 0 });
+  car.wear.tyres = 1;
+  assert.equal(car.bot.wantsPit(never, car), false);
+  // mildly worn tyres: worth a quick stop, not a slow pit lane
+  const quick = new Race(portugal, buildRules(['straight-stop', 'pit-timed']), [new SmartBot()], createRng(1));
+  const slow = new Race(portugal, buildRules(['straight-stop', 'pit-fixed-3']), [new SmartBot()], createRng(1));
+  for (const race of [quick, slow]) { place(race.cars[0], lapStart, { laps: 0 }); race.cars[0].wear.tyres = 3; }
+  assert.equal(quick.cars[0].bot.wantsPit(quick, quick.cars[0]), true);
+  assert.equal(slow.cars[0].bot.wantsPit(slow, slow.cars[0]), false);
+});
+
+test('smart field: whole races end cleanly', () => {
+  for (const house of [['straight-stop'], ['straight-stop', 'pit-gear-3'], ['straight-stop', 'pit-fixed-4', 'pit-ghost']]) {
+    const race = new Race(portugal, buildRules(house), FIELDS.smart(), createRng(3));
+    const result = race.run();
+    assert.equal(result.length, 8);
+    for (const car of result) assert.ok(['finished', 'out'].includes(car.state), car.state);
+  }
 });

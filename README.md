@@ -12,6 +12,8 @@ Needs Node.js 18 or later, no dependencies. Races run in parallel on every CPU c
 npm run sim                                        # every scenario, random tracks, 3 laps, 400 races each
 npm run sim -- --scenarios official straight-stop --races 1000
 npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules (as many as you like)
+npm run sim -- --field smart                       # the smart strategies, the field for good players
+npm run tune                                       # tune the smart bots (a few minutes)
 npm run sim -- --field cars                        # compare car set-ups
 npm run sim -- --field mix --races 4000            # random strategy x set-up pairs
 npm run sim -- --track portugal --laps 3            # one track (Estoril)
@@ -152,6 +154,36 @@ included bots only change its options or override `tyreCost()`:
   make, pits when they are almost gone, then drives normally
 - `SimpleBot`: an example with its own gear logic (highest gear whose top roll
   is still safe)
+- `SmartBot` (`src/bots/smart.js`): plans its race. Tyres and brakes are
+  worth what is left to do with them: cheap when there are plenty for the
+  corners before the next refill (the finish or a planned stop), dear when
+  they are short. It stops when the situation asks for it (its tyres will not
+  last at the rate it uses them, or fresh tyres are worth more than the stop
+  costs with the pit rule in play), as late as is safe, and can stop more
+  than once. Every number is a parameter (`SMART_DEFAULTS`).
+
+### Smart strategies
+
+`src/bots/smart-strategies.js` has classes that change the `SmartBot`
+parameters, each with its own idea of the race. They race together in the
+`smart` field, the one to use for players who know the game:
+
+| strategy | idea |
+| --- | --- |
+| `flexible` | decides everything as the race goes |
+| `one stop` | exactly one stop, as late as is safe or earlier when worth it |
+| `two stops` | stops at every chance and pushes all race long |
+| `no stops` | makes its tyres last to the finish |
+| `early stop` | stops at the end of the first lap, then decides |
+| `attacker` | flexible, takes more risks |
+| `conserver` | flexible, spares its car |
+| `pusher` | values fresh tyres highly, stops readily to push |
+
+`npm run tune` tunes them by simulation (3 laps, random tracks): first the
+driving parameters they share, then the car of each base strategy. Its
+results go in `TUNED` and `TUNED_CARS` in `src/config.js`. The parameters that
+make a strategy what it is (stops, risk) stay fixed, so the strategies stay
+different.
 
 Pit policy is an option of every bot: `pit: 'never' | 'once' | 'worn'`
 (`pitTyres` sets when tyres count as worn).

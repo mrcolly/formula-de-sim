@@ -9,8 +9,7 @@
 // --house plays a single scenario with the given house rules (see src/rules.js).
 
 import os from 'node:os';
-import { Worker } from 'node:worker_threads';
-import { mergeBatches, trackNames } from './batch.js';
+import { runParallel, trackNames } from './batch.js';
 import { CAR_SETUPS } from './cars.js';
 import { FIELDS, SCENARIOS, STRATEGIES } from './config.js';
 import { HOUSE_RULE_TEXT } from './rules.js';
@@ -43,20 +42,8 @@ function list() {
   console.log(`car set-ups: ${Object.entries(CAR_SETUPS).map(([n, c]) => `${n} ${Object.values(c).join('/')}`).join(', ')}`);
 }
 
-/** Splits the races between worker threads and merges their results. */
 async function simulate(batch, workers) {
-  const url = new URL('./batch.js', import.meta.url);
-  const parts = Array.from({ length: workers }, (_, i) => ({
-    ...batch,
-    races: Math.floor(batch.races / workers) + (i < batch.races % workers ? 1 : 0),
-    seed: batch.seed * 1000 + i,
-  })).filter((p) => p.races > 0);
-  const results = await Promise.all(parts.map((part) => new Promise((resolve, reject) => {
-    const worker = new Worker(url, { workerData: { batch: part } });
-    worker.once('message', resolve);
-    worker.once('error', reject);
-  })));
-  return results.reduce(mergeBatches, { stats: {}, byBox: {}, turns: 0, races: 0 });
+  return runParallel(batch, workers);
 }
 
 const average = (list) => list.reduce((a, b) => a + b, 0) / list.length;

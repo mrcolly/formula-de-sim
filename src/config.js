@@ -1,7 +1,23 @@
 // Fields of bots and the rule scenarios to compare. Change freely.
 
-import { CAR_SETUPS } from './cars.js';
-import { AggressiveBot, BalancedBot, BurnAndPitBot, CautiousBot, OneOverBot } from './bots/index.js';
+import { CAR_SETUPS, carLabel } from './cars.js';
+import { AggressiveBot, BalancedBot, BurnAndPitBot, CautiousBot, OneOverBot, SMART_STRATEGIES } from './bots/index.js';
+
+// Parameters found by tuning each smart strategy (see tools/tune.js), 3 laps, straight stop.
+export const TUNED = {};
+// Car set-ups found by tuning, per smart strategy (standard if missing), with the
+// official pit rule.
+export const TUNED_CARS = {
+  'flexible': { tyres: 10, brakes: 1, gearbox: 1, body: 3, engine: 3, handling: 2 },
+  'one stop': { tyres: 10, brakes: 1, gearbox: 2, body: 3, engine: 2, handling: 2 },
+  'two stops': { tyres: 10, brakes: 1, gearbox: 1, body: 3, engine: 3, handling: 2 },
+  'no stops': { tyres: 8, brakes: 1, gearbox: 3, body: 3, engine: 3, handling: 2 },
+};
+// the other strategies use the car of the closest base strategy
+TUNED_CARS['early stop'] = TUNED_CARS['two stops'];
+TUNED_CARS['attacker'] = TUNED_CARS['two stops'];
+TUNED_CARS['pusher'] = TUNED_CARS['two stops'];
+TUNED_CARS['conserver'] = TUNED_CARS['flexible'];
 
 // Strategies: a name and a function making the bot for a car set-up.
 // pit: 'never' | 'once' (first chance) | 'worn' (tyres <= pitTyres)
@@ -14,23 +30,34 @@ export const STRATEGIES = {
   'one over, pits if tyres <= 1': (car) => new OneOverBot({ car, pit: 'worn', pitTyres: 1 }),
   'one over, always pits': (car) => new OneOverBot({ car, pit: 'once' }),
   'burn tyres, then pit': (car) => new BurnAndPitBot({ car }),
+  // smart strategies (src/bots/smart-strategies.js), tuned options in TUNED below
+  ...Object.fromEntries(Object.entries(SMART_STRATEGIES).map(([name, Strategy]) =>
+    [name, (car, options) => new Strategy({ car, ...TUNED[name], ...options })])),
 };
 
-function make(strategy, car) {
-  const bot = STRATEGIES[strategy](car);
-  bot.name = car === 'standard' ? strategy : `${strategy} [${car}]`;
+/** A bot: a strategy name and a car (set-up name or object). */
+export function make(strategy, car = 'standard', options = {}) {
+  if (!STRATEGIES[strategy]) throw new Error(`Unknown strategy "${strategy}"`);
+  const bot = STRATEGIES[strategy](car, options);
+  bot.name = car === 'standard' ? strategy : `${strategy} [${typeof car === 'string' ? car : carLabel(car)}]`;
   return bot;
 }
 
+const SMART_FIELD = Object.keys(SMART_STRATEGIES);
+const OLD_STRATEGIES = Object.keys(STRATEGIES).filter((s) => !SMART_FIELD.includes(s));
+
 // Fields: functions returning the bots of one race (rng for random fields).
+// A field can also be a list of [strategy, car] pairs (see runBatch).
 export const FIELDS = {
   // every strategy with the standard car
-  strategies: () => Object.keys(STRATEGIES).map((s) => make(s, 'standard')),
+  strategies: () => OLD_STRATEGIES.map((s) => make(s, 'standard')),
+  // the smart strategies, each with its tuned car
+  smart: () => SMART_FIELD.map((s) => Object.assign(make(s, TUNED_CARS[s] ?? 'standard'), { name: s })),
   // the same strategy with every car set-up
   cars: () => Object.keys(CAR_SETUPS).map((c) => make('balanced', c)),
   // 8 cars drawn at random from every strategy x set-up pair
   mix: (rng) => {
-    const all = Object.keys(STRATEGIES).flatMap((s) => Object.keys(CAR_SETUPS).map((c) => [s, c]));
+    const all = OLD_STRATEGIES.flatMap((s) => Object.keys(CAR_SETUPS).map((c) => [s, c]));
     return rng.shuffle(all).slice(0, 8).map(([s, c]) => make(s, c));
   },
 };

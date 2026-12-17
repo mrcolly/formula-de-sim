@@ -7,7 +7,8 @@
   "scripts": {
     "sim": "node src/simulate.js",
     "gui": "node src/gui-server.js",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "tune": "node src/tune.js"
   },
   "engines": {
     "node": ">=18"

@@ -29,3 +29,9 @@ export function validateCar(car) {
   }
   return car;
 }
+
+/** Short label of a set-up: tyres, brakes, gearbox, body, engine, handling. */
+export function carLabel(car) {
+  const short = { tyres: 'T', brakes: 'Br', gearbox: 'G', body: 'Bo', engine: 'E', handling: 'H' };
+  return PARTS.map((part) => `${short[part]}${car[part]}`).join(' ');
+}

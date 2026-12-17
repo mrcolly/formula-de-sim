@@ -1,8 +1,9 @@
 // Plays a batch of races and collects the results by bot name.
 // Used by src/simulate.js, also inside worker threads.
 
-import { parentPort, workerData } from 'node:worker_threads';
-import { FIELDS } from './config.js';
+import os from 'node:os';
+import { Worker, parentPort, workerData } from 'node:worker_threads';
+import { FIELDS, make } from './config.js';
 import { createRng } from './dice.js';
 import { Race } from './race.js';
 import { buildRules } from './rules.js';
@@ -32,7 +33,8 @@ export function runBatch({ track: tracks, houseRules, overrides, field, races, s
   const batch = { stats: {}, byBox: {}, turns: 0, races };
   for (let i = 0; i < races; i++) {
     const track = getTrack(rng.pick(names));
-    const race = new Race(track, rules, rng.shuffle(FIELDS[field](rng)), rng);
+    const bots = Array.isArray(field) ? field.map(([strategy, car, options, name]) => Object.assign(make(strategy, car, options), name ? { name } : {})) : FIELDS[field](rng);
+    const race = new Race(track, rules, rng.shuffle(bots), rng);
     race.run().forEach((car, pos) => record(batch, track, car, pos));
     batch.turns += race.turn;
   }
@@ -71,6 +73,22 @@ export function mergeBatches(a, b) {
   a.turns += b.turns;
   a.races += b.races;
   return a;
+}
+
+/** Splits the races of a batch between worker threads and merges their results. */
+export async function runParallel(batch, workers = os.cpus().length) {
+  const url = new URL('./batch.js', import.meta.url);
+  const parts = Array.from({ length: workers }, (_, i) => ({
+    ...batch,
+    races: Math.floor(batch.races / workers) + (i < batch.races % workers ? 1 : 0),
+    seed: batch.seed * 1000 + i,
+  })).filter((p) => p.races > 0);
+  const results = await Promise.all(parts.map((part) => new Promise((resolve, reject) => {
+    const worker = new Worker(url, { workerData: { batch: part } });
+    worker.once('message', resolve);
+    worker.once('error', reject);
+  })));
+  return results.reduce(mergeBatches, { stats: {}, byBox: {}, turns: 0, races: 0 });
 }
 
 if (parentPort && workerData?.batch) parentPort.postMessage(runBatch(workerData.batch));
