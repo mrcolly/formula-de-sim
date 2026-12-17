@@ -4,8 +4,8 @@
 //             the tyres come back. Next turn, black die: 1-10 the car leaves
 //             moving half the roll (rounded down) in 4th, 11-20 it waits a turn.
 //             Max 4th gear in the lane.
-//   fixed     the move ends on the first pit square (or the first free one),
-//             then exactly pitSpeed squares a turn, no dice. Passing the own
+//   fixed     the move ends on the first pit square (taken: no entry, the car
+//             stops before or goes on), then exactly pitSpeed squares a turn, no dice. Passing the own
 //             box: tyres back and black die, 11-20 stops the car there a turn.
 //   timed     the move ends on the first pit square, tyres back, the car
 //             waits a turn (two on 11-20) and comes out at the pit exit in 4th.
@@ -39,7 +39,7 @@ export function refill(race, car) {
 
 /** A car's move ended on pit lane `square`. */
 export function enterPits(race, car, square) {
-  const { rules, track } = race;
+  const { rules } = race;
   const stopDue = car.pittedLap !== car.laps;
   if (car.state === 'track') {
     car.state = 'lane';
@@ -54,12 +54,6 @@ export function enterPits(race, car, square) {
   if (rules.pit === 'official' && square === car.box && stopDue) {
     refill(race, car);
     car.state = 'box';
-  }
-  // fixed: a car queueing on or past its own box gets its tyres there, with no
-  // long stop roll (the queue cost it the time, and it may stand on another
-  // car's box)
-  if (rules.pit === 'fixed' && car.box !== null && stopDue && track.pit.indexOf(square) >= track.pit.indexOf(car.box)) {
-    refill(race, car);
   }
 }
 

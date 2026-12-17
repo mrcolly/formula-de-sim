@@ -37,16 +37,9 @@ export function findMoves(race, car, maxSquares, wantPit, { from = car.node, pat
     const ends = new Map(); // square -> path, where a move of k squares can end
     for (const at of frontier) {
       track.children[at.square].forEach((to, link) => {
+        // a car in the way (on the pit entry too: then no way into the pits)
+        if (taken.has(to)) return;
         const intoPits = track.isPit(to) && !track.isPit(at.square);
-        if (taken.has(to)) {
-          // pit entry taken: with the fixed and timed rules the car queues
-          // on the first free square of the pit lane
-          if (intoPits && stopsOnPitEntry && mayEnterPits) {
-            const free = track.pit.find((x) => !taken.has(x) && !parked.has(x));
-            if (free !== undefined && !early.has(free)) early.set(free, { squares: k, path: at.path });
-          }
-          return;
-        }
         const lane = lanes ? nextLane(at.lane, track.laneShift[at.square][link], alongside.has(to)) : START_LANE;
         if (lane === null || (intoPits && !mayEnterPits)) return;
 

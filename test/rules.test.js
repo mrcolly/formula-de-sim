@@ -135,15 +135,15 @@ test('fixed pits: the move ends on the first pit square', () => {
   assert.equal(early.get(portugal.pit[0]).squares, 1);
 });
 
-test('fixed pits: with the first pit square taken, the car queues on the first free one', () => {
-  const race = makeRace(['pit-fixed-6'], 3);
-  const [car, a, b] = race.cars;
+test('fixed pits: with the first pit square taken, the car cannot enter', () => {
+  const race = makeRace(['pit-fixed-6'], 2);
+  const [car, other] = race.cars;
   place(car, beforePit(portugal), { gear: 4 });
-  place(a, portugal.pit[0], { state: 'lane' });
-  place(b, portugal.pit[1], { state: 'lane' });
-  const { early } = race.moves(car, 12, true);
-  assert.ok(early.has(portugal.pit[2]));
-  assert.ok(!early.has(portugal.pit[0]));
+  place(other, portugal.pit[0], { state: 'lane' });
+  const { early, byDistance } = race.moves(car, 12, true);
+  assert.equal(early.size, 0);
+  for (const ends of byDistance) for (const n of ends.keys()) assert.ok(!portugal.isPit(n));
+  assert.ok(byDistance[1].size > 0); // it may stop before or go on
 });
 
 test('fixed pits: no entry when the car does not want to stop', () => {
