@@ -1,22 +1,23 @@
 #!/usr/bin/env node
 // Runs many races for each rule scenario and compares the bots.
 //
-//   node src/simulate.js [--track portugal] [--races 400] [--laps 2] [--seed 1]
+//   node src/simulate.js [--track random|name|name,name] [--races 400] [--laps 2] [--seed 1]
 //                        [--field strategies|cars|mix] [--scenarios name ...]
 //                        [--house rule ...] [--workers 4] [--list]
 //
+// Each race is on a track drawn at random (all of them by default).
 // --house plays a single scenario with the given house rules (see src/rules.js).
 
 import os from 'node:os';
 import { Worker } from 'node:worker_threads';
-import { mergeBatches } from './batch.js';
+import { mergeBatches, trackNames } from './batch.js';
 import { CAR_SETUPS } from './cars.js';
 import { FIELDS, SCENARIOS, STRATEGIES } from './config.js';
 import { HOUSE_RULES } from './rules.js';
 import { listTracks, loadTrack } from './track.js';
 
 function parseArgs(argv) {
-  const args = { track: 'portugal', races: 400, laps: 2, seed: 1, field: 'strategies', workers: os.cpus().length };
+  const args = { track: 'random', races: 400, laps: 2, seed: 1, field: 'strategies', workers: os.cpus().length };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--scenarios' || arg === '--house') {
@@ -78,14 +79,15 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.list) return list();
   if (!FIELDS[args.field]) throw new Error(`Unknown field "${args.field}". Available: ${Object.keys(FIELDS).join(', ')}`);
-  const track = loadTrack(args.track);
+  const names = trackNames(args.track);
+  names.forEach((name) => loadTrack(name)); // fails early on a wrong name
   const scenarios = args.house ? { [`house rules: ${args.house.join(', ') || 'none'}`]: args.house }
     : Object.fromEntries((args.scenarios ?? Object.keys(SCENARIOS)).map((name) => {
       if (!SCENARIOS[name]) throw new Error(`Unknown scenario "${name}". Available: ${Object.keys(SCENARIOS).join(' | ')}`);
       return [name, SCENARIOS[name]];
     }));
-  console.log(`${track.name}: lap of ${track.lap} squares, ${track.curves.length} corners, pit lane of ${track.pit.length} squares`
-    + ` | ${args.laps} laps, ${args.races} races per scenario, field "${args.field}", ${args.workers} threads\n`);
+  const where = names.length === 1 ? names[0] : `${names.length === listTracks().length ? 'random tracks' : names.join(', ')}`;
+  console.log(`${where} | ${args.laps} laps, ${args.races} races per scenario, field "${args.field}", ${args.workers} threads\n`);
   for (const [name, houseRules] of Object.entries(scenarios)) {
     const start = Date.now();
     const batch = { track: args.track, houseRules, overrides: { laps: args.laps }, field: args.field, races: args.races, seed: args.seed };

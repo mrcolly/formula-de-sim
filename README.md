@@ -1,7 +1,7 @@
 # formula-de-sim
 
 A simulator of **Formula Dé / Formula D** board game races, played by bots.
-It plays hundreds of races on a real track and shows which strategies and car
+It plays hundreds of races on real tracks and shows which strategies and car
 set-ups win, with the official rules or with your house rules.
 
 ## Run it
@@ -9,15 +9,19 @@ set-ups win, with the official rules or with your house rules.
 Needs Node.js 18 or later, no dependencies. Races run in parallel on every CPU core.
 
 ```sh
-npm run sim                                        # every scenario, Estoril, 2 laps, 400 races each
+npm run sim                                        # every scenario, random tracks, 2 laps, 400 races each
 npm run sim -- --scenarios official straight-stop --races 1000
 npm run sim -- --house straight-stop pit-timed     # one scenario with these house rules
 npm run sim -- --field cars                        # compare car set-ups
 npm run sim -- --field mix --races 4000            # random strategy x set-up pairs
-npm run sim -- --track monaco --laps 3
+npm run sim -- --track portugal --laps 3            # one track (Estoril)
+npm run sim -- --track monaco,monza,spa             # races drawn from these tracks
 npm run sim -- --list                              # tracks, fields, scenarios, house rules, set-ups
 npm test
 ```
+
+Each race is played on a track drawn at random from the 39 boards, unless
+`--track` names one or more.
 
 Output, for each scenario: average championship points per race
 (12-9-7-5-4-3-2-1), win rate, average finishing position, retirements (and
@@ -42,7 +46,8 @@ Official rules modelled (`src/race.js`):
   one does not count for it
 - braking: one brake point per square not moved. A blocked car pays up to 3
   brake points, then tyres, and is out from 7 squares
-- lane changes on straights: at most two per move, no zig-zag
+- lane changes on straights: at most two per move, no zig-zag except to
+  go back to your lane after passing a car
 - engine: a 20 in 5th or 30 in 6th makes every car in 5th/6th roll, 1-4 loses
   an engine point
 - collisions: ending next to or behind cars, black die 1 loses a body point
@@ -56,8 +61,7 @@ Official rules modelled (`src/race.js`):
 - optional: technical pit stops with a reservoir of 2 points (`technical-pit`)
 - losing the last point of body, engine or road handling puts the car out
 
-Not modelled: weather and tyre types, qualifying, the zig-zag allowed while
-overtaking.
+Not modelled: weather and tyre types, qualifying.
 
 House rules (`HOUSE_RULES` in `src/rules.js`):
 

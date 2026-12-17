@@ -4,11 +4,11 @@
 // Modelled, following the official advanced rules: start roll, gears and
 // dice, the six wear point zones, stops in corners with the tyre penalty and
 // spins, braking and being blocked, lane changes on straights (at most two,
-// no zig-zag), downshift costs, engine damage, collisions, damage markers and
-// road handling, slipstream, pit stops, and the house rules in HOUSE_RULES.
-// Not modelled: weather and tyre types, qualifying, the zig-zag allowed when
-// overtaking, the no lane change rule when leaving a corner (the track files
-// only allow the arrows' routes in corners).
+// no zig-zag but to overtake), downshift costs, engine damage, collisions,
+// damage markers and road handling, slipstream, pit stops, and the house
+// rules in HOUSE_RULES.
+// Not modelled: weather and tyre types, qualifying, the no lane change rule
+// when leaving a corner (the track files only allow the arrows' routes in corners).
 
 import { CAR_SETUPS, STANDARD_CAR } from './cars.js';
 import { DICE } from './dice.js';
@@ -18,13 +18,23 @@ const MAX_SQUARES = { 0: 2, 1: 4, 2: 8, 3: 12, 4: 20, 5: 30, 6: 30 }; // top fac
 const SLIPSTREAM_SQUARES = 3;
 
 // Lane changes made during a move on the straights: 0 none, 1-2 to one side,
-// 3-4 to the other. Going back the other way (zig-zag) is not allowed.
-const LANE_STATES = 5;
+// 3-4 to the other, 5 back after overtaking. Going back the other way
+// (zig-zag) is allowed only after passing a car, and ends the lane changes.
+// Plus 6 when the move has gone alongside a car.
+const LANE_STATES = 12;
+const PASSED = 6;
 const NEXT_LANE_STATE = {
-  '1': [1, 2, -1, -1, -1],
-  '-1': [3, -1, -1, 4, -1],
+  '1': [1, 2, -1, 5, 5, -1],
+  '-1': [3, 5, 5, 4, -1, -1],
 };
-const nextLaneState = (state, shift) => (shift ? NEXT_LANE_STATE[shift][state] : state);
+function nextLaneState(state, shift, alongside) {
+  const passed = state >= PASSED || alongside ? PASSED : 0;
+  const lane = state % PASSED;
+  if (!shift) return lane + passed;
+  const next = NEXT_LANE_STATE[shift][lane];
+  if (next < 0 || (next === 5 && !passed)) return -1;
+  return next + passed;
+}
 
 export class Race {
   /**
@@ -136,6 +146,8 @@ export class Race {
     const { track, rules, markers } = this;
     const { children, laneShift, curveIdx } = track;
     const taken = this.occupied(car);
+    const alongside = new Set();
+    for (const n of taken) for (const x of track.neighbours[n]) alongside.add(x);
     const allowPit = wantPit || track.isPit(from);
     const endsOnEntry = rules.pit === 'fixed' || rules.pit === 'timed';
     const stopAtBox = rules.pit === 'official' && car.pittedLap !== car.laps ? car.box : null;
@@ -153,7 +165,7 @@ export class Race {
         for (let i = 0; i < kids.length; i++) {
           const c = kids[i];
           if (taken.has(c)) continue;
-          const lane2 = lanes ? nextLaneState(lane, laneShift[n][i]) : 0;
+          const lane2 = lanes ? nextLaneState(lane, laneShift[n][i], alongside.has(c)) : 0;
           if (lane2 < 0) continue;
           const entersPits = track.isPit(c) && !track.isPit(n);
           if (entersPits && !allowPit) continue;

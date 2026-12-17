@@ -6,21 +6,34 @@ import { FIELDS } from './config.js';
 import { createRng } from './dice.js';
 import { Race } from './race.js';
 import { buildRules } from './rules.js';
-import { loadTrack } from './track.js';
+import { listTracks, loadTrack } from './track.js';
 
 export const POINTS = [12, 9, 7, 5, 4, 3, 2, 1];
 
 const emptyStats = () => ({ races: 0, points: 0, wins: 0, positions: 0, finished: 0, out: 0, pits: 0, tyres: 0, spins: 0, outReasons: {} });
 
-/** @returns {{ stats: object, byBox: object, turns: number, races: number }} plain data, easy to merge */
-export function runBatch({ track: trackName, houseRules, overrides, field, races, seed }) {
-  const track = loadTrack(trackName);
+const loaded = new Map();
+const getTrack = (name) => loaded.get(name) ?? loaded.set(name, loadTrack(name)).get(name);
+
+/** Track names from 'random' (every track) or a comma separated list. */
+export function trackNames(track) {
+  return track === 'random' ? listTracks() : track.split(',');
+}
+
+/**
+ * Plays `races` races, each on a track drawn from `track` ('random' or a
+ * comma separated list of names).
+ * @returns {{ stats: object, byBox: object, turns: number, races: number }} plain data, easy to merge
+ */
+export function runBatch({ track: tracks, houseRules, overrides, field, races, seed }) {
+  const names = trackNames(tracks);
   const rules = buildRules(houseRules, overrides);
   const rng = createRng(seed);
   const stats = {};
   const byBox = {};
   let turns = 0;
   for (let i = 0; i < races; i++) {
+    const track = getTrack(rng.pick(names));
     const race = new Race(track, rules, rng.shuffle(FIELDS[field](rng)), rng);
     const result = race.run();
     turns += race.turn;
