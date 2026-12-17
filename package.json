@@ -1,0 +1,15 @@
+{
+  "name": "formula-de-sim",
+  "version": "0.1.0",
+  "description": "Simulator of Formula D\u00e9 board game races, to test house rules with bot players",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "sim": "node src/simulate.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

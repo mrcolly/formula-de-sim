@@ -1,0 +1,6 @@
+// All bots, by name. Add your own here to use it in src/config.js.
+export { Bot } from './bot.js';
+export { CautiousBot } from './cautious.js';
+export { BalancedBot } from './balanced.js';
+export { AggressiveBot } from './aggressive.js';
+export { SimpleBot } from './simple.js';
