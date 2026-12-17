@@ -57,7 +57,7 @@ Official rules modelled:
   point if it takes you into a corner), can be chained
 - pit stops at the end of a lap but the last: the move ends at your box, all
   tyres back; next turn black die 1-10 moves half the roll in 4th, 11-20 waits
-  a turn. Single lane, max 4th gear, cars in the pit lane play last
+  a turn. Single lane, entered and left two abreast (the first and last pit squares are doubled), max 4th gear, cars in the pit lane play last
 - optional: technical pit stops with a reservoir of 2 points (`technical-pit`)
 - losing the last point of body, engine or road handling puts the car out
 

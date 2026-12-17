@@ -33,21 +33,26 @@ export function listTracks() {
  *   dist[n]     position along the lap (cars level with each other have the same)
  *   curveIdx[n] index in `curves` of the corner of the square, or -1
  * and: lap (length), curves ({ idx, stops, squares, straightAfter }), pit
- * (pit lane squares in order), boxes, pitEntryDist, grid (pole first), and
+ * (pit lane squares in order), pitSlots (the same, with the twin squares at
+ * the entry and the exit: see doublePitEnds()), pitSlot[n] (index of the
+ * slot of a pit square), boxes, pitEntryDist, grid (pole first), and
  * what bots use to plan (roomIn, roomStraight, ahead: see computeRoom()).
  */
 export function loadTrack(name) {
   const file = path.join(TRACKS_DIR, `${name}.dat`);
   if (!fs.existsSync(file)) throw new Error(`Unknown track "${name}". Available: ${listTracks().join(', ')}`);
   const { squares, edges, attributes, grid } = parse(fs.readFileSync(file, 'utf8'));
-  const size = squares.length;
   const type = squares.map((s) => s.type);
+  const { children, parents } = links(squares.length, edges, type);
+  const pit = pitLane(type, children, parents);
+  const boxes = pit.filter((n) => attributes.has(n));
+  const pitSlots = doublePitEnds(pit, squares, type, children, parents);
+
+  const size = squares.length;
   const pitFlag = type.map((t) => t === PIT);
   const isPit = (n) => pitFlag[n];
-  const { children, parents } = links(size, edges, type);
-
-  const pit = pitLane(type, children, parents, isPit);
-  const boxes = pit.filter((n) => attributes.has(n));
+  const pitSlot = new Array(size).fill(-1);
+  pitSlots.forEach((slot, i) => slot.forEach((n) => { pitSlot[n] = i; }));
   const { curves, curveIdx } = findCurves(squares, type, children, parents, isPit);
   const { laneShift, straightChild, neighbours } = computeLanes(squares, children, parents, curveIdx, pitFlag);
   const { dist, lap } = computePositions(squares, children, laneShift, curveIdx, attributes, pitFlag);
@@ -56,11 +61,11 @@ export function loadTrack(name) {
   // line its positions go beyond the lap
   if (pit.length) {
     const entry = Math.max(...parents[pit[0]].filter((p) => !isPit(p)).map((p) => dist[p]));
-    pit.forEach((n, i) => { dist[n] = entry + 0.5 + i; });
+    pitSlots.forEach((slot, i) => slot.forEach((n) => { dist[n] = entry + 0.5 + i; }));
   }
 
   const track = {
-    name, size, children, dist, lap, curves, curveIdx, pit, boxes, isPit,
+    name, size, children, dist, lap, curves, curveIdx, pit, pitSlots, pitSlot, boxes, isPit,
     pitEntryDist: pit.length ? dist[pit[0]] - 0.5 : null, // last track square before the pit lane
     laneShift, straightChild, neighbours,
     grid: grid.sort((a, b) => dist[b] - dist[a]), // pole position first
@@ -101,11 +106,35 @@ function links(size, edges, type) {
 }
 
 /** Pit lane squares in order, from the entry. */
-function pitLane(type, children, parents, isPit) {
+function pitLane(type, children, parents) {
+  const isPit = (n) => type[n] === PIT;
   const pit = [];
   const entry = type.findIndex((t, n) => t === PIT && parents[n].some((p) => !isPit(p)));
   if (entry >= 0) for (let n = entry; n !== undefined; n = children[n].find(isPit)) pit.push(n);
   return pit;
+}
+
+/**
+ * The pit lane is entered and left two cars abreast (house decision, 17/12):
+ * the first and the last pit squares get a twin beside them, with the same
+ * links. Returns the pit lane as slots, each a list of squares side by side.
+ */
+function doublePitEnds(pit, squares, type, children, parents) {
+  if (pit.length < 2) return pit.map((n) => [n]);
+  const twin = (n) => {
+    const id = squares.length;
+    squares.push({ ...squares[n], finish: false });
+    type.push(PIT);
+    children.push([...children[n]]);
+    parents.push([...parents[n]]);
+    for (const p of parents[n]) children[p].push(id);
+    for (const c of children[n]) parents[c].push(id);
+    return id;
+  };
+  const slots = pit.map((n) => [n]);
+  slots[0].push(twin(pit[0]));
+  slots.at(-1).push(twin(pit.at(-1)));
+  return slots;
 }
 
 /** Corners: connected squares of the same curve type, numbered in lap order. */

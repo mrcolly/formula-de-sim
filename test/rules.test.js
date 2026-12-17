@@ -135,15 +135,44 @@ test('fixed pits: the move ends on the first pit square', () => {
   assert.equal(early.get(portugal.pit[0]).squares, 1);
 });
 
-test('fixed pits: with the first pit square taken, the car cannot enter', () => {
-  const race = makeRace(['pit-fixed-6'], 2);
-  const [car, other] = race.cars;
+test('the pit lane is entered and left two abreast', () => {
+  for (const name of listTracks()) {
+    const track = loadTrack(name);
+    const [entry, exit] = [track.pitSlots[0], track.pitSlots.at(-1)];
+    assert.equal(entry.length, 2, name);
+    assert.equal(exit.length, 2, name);
+    assert.ok(track.pitSlots.slice(1, -1).every((slot) => slot.length === 1), name);
+    assert.equal(track.dist[entry[0]], track.dist[entry[1]]);
+    assert.deepEqual(track.children[exit[1]], track.children[exit[0]]);
+    assert.ok(!track.boxes.includes(entry[1]) && !track.boxes.includes(exit[1]));
+  }
+});
+
+test('fixed pits: one entry square taken, the car enters on the other; both taken, no entry', () => {
+  const race = makeRace(['pit-fixed-6'], 3);
+  const [car, a, b] = race.cars;
+  const [first, twin] = portugal.pitSlots[0];
   place(car, beforePit(portugal), { gear: 4 });
-  place(other, portugal.pit[0], { state: 'lane' });
-  const { early, byDistance } = race.moves(car, 12, true);
-  assert.equal(early.size, 0);
-  for (const ends of byDistance) for (const n of ends.keys()) assert.ok(!portugal.isPit(n));
-  assert.ok(byDistance[1].size > 0); // it may stop before or go on
+  place(a, first, { state: 'lane' });
+  let { early } = race.moves(car, 12, true);
+  assert.deepEqual([...early.keys()], [twin]);
+
+  place(b, twin, { state: 'lane' });
+  const moves = race.moves(car, 12, true);
+  assert.equal(moves.early.size, 0);
+  for (const ends of moves.byDistance) for (const n of ends.keys()) assert.ok(!portugal.isPit(n));
+  assert.ok(moves.byDistance[1].size > 0); // it may stop before or go on
+});
+
+test('fixed pits: two cars can drive out side by side', () => {
+  const race = makeRace(['pit-fixed-4'], 2);
+  const [car, other] = race.cars;
+  const last = portugal.pitSlots.length - 1;
+  place(other, portugal.pitSlots[last][0], { state: 'lane', pittedLap: 0 });
+  place(car, portugal.pit[last - 1], { state: 'lane', gear: 4, pittedLap: 0 });
+  race.forcedMove = () => {}; // stop at the exit for the test
+  driveLane(race, car);
+  assert.equal(car.node, portugal.pitSlots[last][1]);
 });
 
 test('fixed pits: no entry when the car does not want to stop', () => {

@@ -4,8 +4,9 @@
 //             the tyres come back. Next turn, black die: 1-10 the car leaves
 //             moving half the roll (rounded down) in 4th, 11-20 it waits a turn.
 //             Max 4th gear in the lane.
-//   fixed     the move ends on the first pit square (taken: no entry, the car
-//             stops before or goes on), then exactly pitSpeed squares a turn, no dice. Passing the own
+//   fixed     the move ends on the first pit square (one of the two side by
+//             side; both taken: no entry, the car stops before or goes on),
+//             then exactly pitSpeed squares a turn, no dice. Passing the own
 //             box: tyres back and black die, 11-20 stops the car there a turn.
 //   timed     the move ends on the first pit square, tyres back, the car
 //             waits a turn (two on 11-20) and comes out at the pit exit in 4th.
@@ -104,13 +105,16 @@ export function leaveBox(race, car) {
 /** Fixed rule: exactly pitSpeed squares a turn, black die at the own box. */
 export function driveLane(race, car) {
   const { track, rules } = race;
+  const slots = track.pitSlots;
+  const last = slots.length - 1;
   const taken = race.occupied(car);
   const parked = race.parked(car);
-  const start = track.pit.indexOf(car.node);
+  const freeIn = (slot) => slots[slot].find((n) => !taken.has(n));
+  const start = track.pitSlot[car.node];
   let i = start;
   let steps = rules.pitSpeed;
-  while (steps > 0 && i + 1 < track.pit.length && !taken.has(track.pit[i + 1])) {
-    car.node = track.pit[++i];
+  while (steps > 0 && i < last && freeIn(i + 1) !== undefined) {
+    car.node = freeIn(++i);
     steps--;
     if (car.node === car.box && car.pittedLap !== car.laps) {
       refill(race, car);
@@ -118,17 +122,16 @@ export function driveLane(race, car) {
     }
   }
   car.gear = 4;
-  const atExit = i === track.pit.length - 1;
-  if (atExit && steps > 0) race.forcedMove(car, steps, 4);
+  if (i === last && steps > 0) race.forcedMove(car, steps, 4);
   // a car cannot stop on a car standing in its box: it stops behind it
-  while (car.node === track.pit[i] && i > start && parked.has(car.node)) car.node = track.pit[--i];
+  while (track.pitSlot[car.node] === i && i > start && parked.has(car.node)) car.node = freeIn(--i);
 }
 
 /** Timed rule: the car comes out on the first free square after the pit exit. */
 export function leavePits(race, car) {
   const { track } = race;
   const taken = race.occupied(car);
-  const exit = track.children[track.pit.at(-1)].find((c) => !taken.has(c));
+  const exit = track.pitSlots.at(-1).flatMap((n) => track.children[n]).find((c) => !taken.has(c));
   if (exit === undefined) return waitTurns(car, 1);
   car.state = 'lane';
   car.gear = 4;
