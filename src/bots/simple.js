@@ -1,5 +1,5 @@
 import { DICE } from '../dice.js';
-import { canAfford, downshiftCost } from '../rules.js';
+import { canAfford } from '../rules.js';
 import { Bot, OUT } from './bot.js';
 
 /**
@@ -15,7 +15,7 @@ export class SimpleBot extends Bot {
   chooseGear(race, car, moves) {
     const [min, max] = race.gearRange(car);
     for (let gear = max; gear > min; gear--) {
-      const cost = car.spun ? {} : downshiftCost(car.gear, gear);
+      const cost = race.shiftCost(car, gear);
       if (!cost || !canAfford(car.wear, cost)) continue;
       const worst = Math.max(...DICE[gear]);
       const move = this.chooseMove(race, car, gear, worst, moves);

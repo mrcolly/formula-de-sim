@@ -2,7 +2,6 @@
 // tyres for leaving corners too early.
 
 import { lastStepIn } from './path.js';
-import { downshiftCost } from './rules.js';
 
 /**
  * Wear points paid to end the move after `squares` squares with a roll of
@@ -17,7 +16,7 @@ export function stopCost(race, car, gear, roll, squares, reach) {
   // in the pit lane a car just waits behind the one ahead, at no cost
   if (race.track.isPit(car.node) && squares === reach) return { brakes: 0, tyres: 0 };
 
-  const brakesLeft = car.wear.brakes - (downshiftCost(car.gear, gear)?.brakes ?? 0);
+  const brakesLeft = car.wear.brakes - (race.shiftCost(car, gear)?.brakes ?? 0);
   const blocked = squares === reach && reach < roll;
   if (!blocked) return missing <= brakesLeft ? { brakes: missing, tyres: 0 } : null;
 

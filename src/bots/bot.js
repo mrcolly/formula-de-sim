@@ -61,7 +61,7 @@ export class Bot {
     const [min, max] = race.gearRange(car);
     let best = null;
     for (let gear = min; gear <= max; gear++) {
-      const cost = car.spun ? {} : downshiftCost(car.gear, gear);
+      const cost = race.shiftCost(car, gear);
       if (!cost || !canAfford(car.wear, cost)) continue;
       let expected = 0;
       for (const [face, p] of FACES[gear]) expected += p * (this.chooseOutcome(race, car, gear, face, moves)?.value ?? OUT);
@@ -76,7 +76,7 @@ export class Bot {
    * the car cannot stop anywhere.
    */
   chooseMove(race, car, gear, roll, moves, { brakes: mayBrake = true } = {}) {
-    const base = { gear, cost: car.spun ? {} : downshiftCost(car.gear, gear) ?? {}, wantPit: moves.wantPit, cache: moves };
+    const base = { gear, cost: race.shiftCost(car, gear) ?? {}, wantPit: moves.wantPit, cache: moves };
     let best = null;
     const consider = (move) => { if (move && (!best || move.value > best.value)) best = move; };
 
@@ -127,7 +127,7 @@ export class Bot {
 
   /** Take the best slipstream option if it beats stopping where we are. */
   chooseSlipstream(race, car, gear, move, options) {
-    const cost = downshiftCost(car.gear, gear) ?? {};
+    const cost = race.shiftCost(car, gear) ?? {};
     let best = null;
     for (const option of options) {
       const value = this.score(race, car, { ...option, gear, cost });

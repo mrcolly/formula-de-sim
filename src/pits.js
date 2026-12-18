@@ -111,11 +111,12 @@ export function waitInPits(race, car) {
   restart(race, car);
 }
 
-/** Back to driving in the lane: next turn in at most rules.boxExitGear. */
+/** Back to driving in the lane: next turn in any gear up to rules.boxExitGear, free. */
 function restart(race, car) {
   car.state = 'lane';
   car.gear = Math.min(car.gear, race.rules.boxExitGear);
   car.maxGear = race.rules.boxExitGear;
+  car.restarting = true;
 }
 
 /**

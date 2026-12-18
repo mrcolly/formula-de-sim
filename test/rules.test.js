@@ -171,6 +171,22 @@ test('enter-fixed pits: the car stops at its box, then leaves pitSpeed squares o
   assert.equal(portugal.pit.indexOf(car.node), 7);
 });
 
+test('after a pit stop the car restarts in any gear up to the restart gear, for free', () => {
+  for (const [rules, top] of [[[], 4], [['pit-restart-2'], 2], [['pit-enter-fixed-4'], 4]]) {
+    const race = makeRace(rules);
+    const car = race.cars[0];
+    place(car, portugal.pit[2], { state: 'box', gear: 2, pittedLap: 0 });
+    race.blackDie = () => 15; // 11-20: the car waits in its box
+    leaveBox(race, car);
+    assert.deepEqual(race.gearRange(car), [1, top], rules.join());
+    car.gear = 4;
+    assert.deepEqual(race.shiftCost(car, 1), {}, rules.join());
+    race.shift(car, 1);
+    assert.equal(car.restarting, false);
+    assert.deepEqual(race.gearRange(car), [1, 2]);
+  }
+});
+
 test('pit-timed-2: two turns waited, three on 11-20', () => {
   for (const [roll, turns] of [[5, 2], [15, 3]]) {
     const race = makeRace(['pit-timed-2']);

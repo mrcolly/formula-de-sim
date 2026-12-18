@@ -37,6 +37,7 @@ function newCar(id, bot, node, box, reservoir) {
     wear: { ...setup },
     gear: 0,
     maxGear: 6,        // lowered for one turn after a pit stop
+    restarting: false, // after a pit stop: any gear up to maxGear, free
     spun: false,       // 1st gear next turn
     started: false,
     laps: -1,          // the grid is behind the finish line
@@ -123,7 +124,9 @@ export class Race {
   /** Lowest and highest gear the car may pick this turn (downshift costs still apply). */
   gearRange(car) {
     if (car.spun) return [1, 1];
-    const max = Math.min(car.gear + 1, car.maxGear, this.track.isPit(car.node) ? 4 : 6);
+    const top = this.track.isPit(car.node) ? 4 : 6;
+    if (car.restarting) return [1, Math.min(car.maxGear, top)];
+    const max = Math.min(car.gear + 1, car.maxGear, top);
     return [Math.max(1, car.gear - 4), Math.max(1, max)];
   }
 
@@ -188,11 +191,17 @@ export class Race {
     return false;
   }
 
+  /** What putting the car in `gear` costs: skipped gears, free after a spin or a pit stop. Null if not allowed. */
+  shiftCost(car, gear) {
+    return car.spun || car.restarting ? {} : downshiftCost(car.gear, gear);
+  }
+
   /** Puts the car in `gear`, paying for skipped gears. */
   shift(car, gear) {
-    for (const [part, points] of Object.entries(downshiftCost(car.gear, gear) ?? {})) car.wear[part] -= points;
+    for (const [part, points] of Object.entries(this.shiftCost(car, gear) ?? {})) car.wear[part] -= points;
     car.gear = gear;
     car.spun = false;
+    car.restarting = false;
     car.maxGear = 6;
   }
 
