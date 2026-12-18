@@ -6,6 +6,7 @@
 
 import { START_LANE, nextLane } from './lanes.js';
 import { EMPTY_PATH, bestPath, crossMarker, stepInto } from './path.js';
+import { stopsAtBoxOnEntry } from './pits.js';
 
 /**
  * Every square the car can reach this turn, moving up to `maxSquares` squares.
@@ -25,7 +26,7 @@ export function findMoves(race, car, maxSquares, wantPit, { from = car.node, pat
   const alongside = squaresAlongside(track, taken);
   const mayEnterPits = wantPit || track.isPit(from);
   const stopsOnPitEntry = rules.pit === 'fixed' || rules.pit === 'timed';
-  const ownBox = (rules.pit === 'official' || rules.pit === 'box-fixed') && car.pittedLap !== car.laps ? car.box : null;
+  const ownBox = stopsAtBoxOnEntry(rules) && car.pittedLap !== car.laps ? car.box : null;
 
   const byDistance = [new Map([[from, path]])];
   const early = new Map();

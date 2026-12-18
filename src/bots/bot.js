@@ -23,6 +23,7 @@
 
 import { AVG, FACES } from '../dice.js';
 import { canAfford, downshiftCost } from '../rules.js';
+import { stopsAtBoxOnEntry } from '../pits.js';
 import { spins, stopCost, tyreLoss } from '../wear.js';
 
 export const OUT = -10000;
@@ -183,7 +184,7 @@ export class Bot {
     value -= this.cachedNextTurnRisk(race, car, end, nextGear, wear, cache);
     if (wantPit && track.isPit(end)) value += 500;
     else if (wantPit && this.passesPitEntry(race, car, end)) value -= 200; // rather wait behind
-    if ((rules.pit === 'official' || rules.pit === 'box-fixed') && end === car.box) value += 5; // the box stop ends the move early
+    if (stopsAtBoxOnEntry(rules) && end === car.box) value += 5; // the box stop ends the move early
     return value;
   }
 

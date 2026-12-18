@@ -224,6 +224,24 @@ test('box-fixed pits: dice to the own box, then pitSpeed squares a turn to the e
   assert.ok(!portugal.pit.includes(car.node), 'out of the pit lane');
 });
 
+test('enter-fixed pits: the dice move goes into the lane, then pitSpeed squares a turn to the box', () => {
+  const race = makeRace(['pit-enter-fixed-5']);
+  const car = race.cars[0];
+  car.box = portugal.pit[9];
+  place(car, beforePit(portugal), { gear: 4 });
+  const { early, byDistance } = race.moves(car, 4, true);
+  assert.ok(!early.has(portugal.pit[0]), 'the move goes on past the pit entry');
+  assert.ok(byDistance[3].has(portugal.pit[2]), 'the move can end inside the lane');
+  place(car, portugal.pit[2], { state: 'track', gear: 4 });
+  enterPits(race, car, car.node);
+  assert.equal(car.state, 'lane');
+  assert.ok(playPitTurn(race, car), 'the next turn is a fixed one');
+  assert.equal(portugal.pit.indexOf(car.node), 7);
+  playPitTurn(race, car); // stops at the box after 2 squares
+  assert.equal(car.node, car.box);
+  assert.equal(car.state, 'box');
+});
+
 test('the pit lane is entered and left two abreast', () => {
   for (const name of listTracks()) {
     const track = loadTrack(name);
@@ -394,7 +412,7 @@ test('missing two stops in a corner puts the car out', () => {
 
 // ---------- whole races ----------
 
-const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6'], ['pit-fixed-6', 'pit-ghost'], ['pit-box-fixed-5']];
+const MODES = [[], ['pit-fixed-4'], ['pit-fixed-7'], ['pit-timed'], ['straight-stop', 'pit-fixed-6'], ['pit-fixed-6', 'pit-ghost'], ['pit-box-fixed-5'], ['pit-enter-fixed-5']];
 
 for (const house of MODES) {
   test(`no two moving cars (but ghosts) ever share a square, and pitting cars get their tyres (${house.join(', ') || 'official'})`, () => {
