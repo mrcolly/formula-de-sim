@@ -37,25 +37,25 @@ test('every car set-up follows the construction rule', () => {
 
 test('house rules override the official rules', () => {
   assert.equal(officialRules().straightStop, false);
-  const rules = buildRules(['straight-stop', 'pit-fixed-4'], { laps: 4 });
+  const rules = buildRules(['straight-stop', 'pit-enter-fixed-4'], { laps: 4 });
   assert.equal(rules.straightStop, true);
-  assert.equal(rules.pit, 'fixed');
+  assert.equal(rules.pit, 'enter-fixed');
   assert.equal(rules.pitSpeed, 4);
   assert.equal(rules.laps, 4);
   assert.throws(() => buildRules(['no-such-rule']));
 });
 
 test('house rules combine freely, but not two that change the same setting', () => {
-  const rules = buildRules(['straight-stop', 'pit-fixed-7', 'pit-ghost', 'half-tyres', 'two-laps']);
+  const rules = buildRules(['straight-stop', 'pit-enter-fixed-7', 'pit-ghost', 'half-tyres', 'two-laps']);
   assert.equal(rules.pitSpeed, 7);
   assert.equal(rules.pitGhost, true);
   assert.equal(rules.laps, 2);
   assert.equal(buildRules().laps, 3);
-  assert.equal(conflict('pit-fixed-4', 'pit-fixed-7'), 'pitSpeed');
-  assert.equal(conflict('pit-fixed-4', 'pit-timed'), 'pit');
-  assert.equal(conflict('pit-fixed-4', 'pit-ghost'), null);
-  assert.throws(() => buildRules(['pit-fixed-4', 'pit-timed']), /cannot go together/);
-  assert.throws(() => buildRules(['no-pits', 'pit-fixed-6']), /cannot go together/);
+  assert.equal(conflict('pit-enter-fixed-4', 'pit-enter-fixed-7'), 'pitSpeed');
+  assert.equal(conflict('pit-enter-fixed-4', 'pit-timed'), 'pit');
+  assert.equal(conflict('pit-enter-fixed-4', 'pit-ghost'), null);
+  assert.throws(() => buildRules(['pit-enter-fixed-4', 'pit-timed']), /cannot go together/);
+  assert.throws(() => buildRules(['no-pits', 'pit-enter-fixed-6']), /cannot go together/);
   for (const name of Object.keys(HOUSE_RULES)) assert.ok(HOUSE_RULE_TEXT[name], `${name} has no description`);
   for (const houseRules of Object.values(SCENARIOS)) buildRules(houseRules); // every scenario is valid
 });
@@ -117,7 +117,7 @@ test('a blocked car pays brakes, then tyres, and is out from 7 squares', () => {
 test('playing a race move by move gives the same race as run()', () => {
   const play = (stepwise) => {
     const rng = createRng(21);
-    const race = new Race(loadTrack('spa'), buildRules(['straight-stop', 'pit-fixed-6']), FIELDS.strategies(rng), rng);
+    const race = new Race(loadTrack('spa'), buildRules(['straight-stop', 'pit-enter-fixed-6']), FIELDS.strategies(rng), rng);
     if (!stepwise) return race.run().map((c) => [c.id, c.state, c.node, c.finishedTurn]);
     const events = [];
     race.onEvent = (type, car) => events.push([type, car.id]);

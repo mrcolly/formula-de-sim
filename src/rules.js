@@ -39,14 +39,6 @@ export function officialRules() {
     //             roll, 11-20 wait the turn) or a slow stop (wait the turn,
     //             repair up to technicalPit points per race); restart in at
     //             most boxExitGear; max 4th in the lane
-    //   fixed:    (house) the move ends on the first pit square, then exactly
-    //             pitSpeed squares per turn without dice to the own box, a
-    //             fast or slow stop there (fast on 1-10: pitSpeed squares),
-    //             then pitSpeed squares a turn to the exit
-    //   box-fixed: (house) into the lane and to the own box as the official
-    //             rule (dice, the move ends at the box); from the box on,
-    //             pitSpeed squares a turn without dice to the exit (fast stop
-    //             on 1-10: pitSpeed squares)
     //   enter-fixed: (house) the move into the lane is played to the end
     //             with the dice (ending at the own box if it gets there);
     //             from the next turn pitSpeed squares a turn without dice to
@@ -76,15 +68,6 @@ export function officialRules() {
 export const HOUSE_RULES = {
   'straight-stop': { straightStop: true },
   'stop-counts-after-corner': { stopCountsAfterCorner: true },
-  'pit-fixed-3': { pit: 'fixed', pitSpeed: 3 },
-  'pit-fixed-4': { pit: 'fixed', pitSpeed: 4 },
-  'pit-fixed-5': { pit: 'fixed', pitSpeed: 5 },
-  'pit-fixed-6': { pit: 'fixed', pitSpeed: 6 },
-  'pit-fixed-7': { pit: 'fixed', pitSpeed: 7 },
-  'pit-box-fixed-4': { pit: 'box-fixed', pitSpeed: 4 },
-  'pit-box-fixed-5': { pit: 'box-fixed', pitSpeed: 5 },
-  'pit-box-fixed-6': { pit: 'box-fixed', pitSpeed: 6 },
-  'pit-box-fixed-7': { pit: 'box-fixed', pitSpeed: 7 },
   'pit-enter-fixed-4': { pit: 'enter-fixed', pitSpeed: 4 },
   'pit-enter-fixed-5': { pit: 'enter-fixed', pitSpeed: 5 },
   'pit-enter-fixed-6': { pit: 'enter-fixed', pitSpeed: 6 },
@@ -107,15 +90,6 @@ export const HOUSE_RULES = {
 export const HOUSE_RULE_TEXT = {
   'straight-stop': 'after a corner, stop on the straight before the next one',
   'stop-counts-after-corner': 'a stop made by moving from one corner into the next counts',
-  'pit-fixed-3': 'pit lane: 3 squares a turn, no dice',
-  'pit-fixed-4': 'pit lane: 4 squares a turn, no dice',
-  'pit-fixed-5': 'pit lane: 5 squares a turn, no dice',
-  'pit-fixed-6': 'pit lane: 6 squares a turn, no dice',
-  'pit-fixed-7': 'pit lane: 7 squares a turn, no dice',
-  'pit-box-fixed-4': 'dice to the own box, then 4 squares a turn, no dice, to the exit',
-  'pit-box-fixed-5': 'dice to the own box, then 5 squares a turn, no dice, to the exit',
-  'pit-box-fixed-6': 'dice to the own box, then 6 squares a turn, no dice, to the exit',
-  'pit-box-fixed-7': 'dice to the own box, then 7 squares a turn, no dice, to the exit',
   'pit-enter-fixed-4': 'dice move into the lane, then 4 squares a turn, no dice, to the box and the exit',
   'pit-enter-fixed-5': 'dice move into the lane, then 5 squares a turn, no dice, to the box and the exit',
   'pit-enter-fixed-6': 'dice move into the lane, then 6 squares a turn, no dice, to the box and the exit',
@@ -146,7 +120,7 @@ export function conflict(a, b) {
 /**
  * Official rules with the named house rules and extra overrides applied.
  * House rules may be combined freely, but not two that change the same
- * setting (pit-fixed-4 and pit-timed, say): that throws.
+ * setting (pit-enter-fixed-4 and pit-timed, say): that throws.
  */
 export function buildRules(houseRules = [], overrides = {}) {
   const rules = officialRules();

@@ -89,7 +89,7 @@ House rules (`HOUSE_RULES` in `src/rules.js`):
 | --- | --- |
 | `straight-stop` | after a corner, a car must end a turn on the straight before the next corner (overshooting costs tyres like a corner). Leaving a corner by paying tyres waives it |
 | `stop-counts-after-corner` | the stop at the end of a move from one corner into the next counts |
-| `pit-fixed-3` … `pit-fixed-7` | the move ends on the first pit square, then 3, 4, 5, 6 or 7 squares per turn, no dice, to your box, where you stop. Next turn a fast or slow stop as in the official rule (fast on 1-10: the same 3-7 squares), then the same squares per turn to the exit |
+| `pit-enter-fixed-4` … `pit-enter-fixed-7` | the move into the pit lane is played to the end with the dice (it still ends at your box if it gets there); from the next turn 4, 5, 6 or 7 squares per turn, no dice, to your box, where you stop. Next turn a fast or slow stop as in the official rule (fast on 1-10: the same 4-7 squares), then the same squares per turn to the exit |
 | `pit-timed` | the move ends on the first pit square, tyres back, skip a turn (two on 11-20), then start from the pit exit |
 | `pit-timed-2` | like `pit-timed`, with two turns waited (three on 11-20) |
 | `pit-restart-2`, `pit-restart-3` | the restart after a pit stop in 2nd or 3rd gear at most, instead of 4th |

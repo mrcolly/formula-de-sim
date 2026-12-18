@@ -9,15 +9,6 @@
 //                     points of other zones (2 points per race in all).
 //             Then it restarts in at most rules.boxExitGear (4th; house rules
 //             2nd or 3rd). Max 4th gear in the lane.
-//   fixed     the move ends on the first pit square (one of the two side by
-//             side; both taken: no entry, the car stops before or goes on),
-//             then exactly pitSpeed squares a turn, no dice, to the own box,
-//             where the car stops and the tyres come back. Next turn a fast
-//             or slow stop as above (fast on 1-10: pitSpeed squares), then
-//             pitSpeed squares a turn to the exit.
-//   box-fixed into the lane and to the own box as the official rule; from
-//             the box on as the fixed rule (fast stop on 1-10: pitSpeed
-//             squares, then pitSpeed squares a turn to the exit).
 //   enter-fixed the move into the lane is played to the end with the dice
 //             (still ending at the own box); from the next turn on the car
 //             moves exactly pitSpeed squares a turn, no dice, to the own box
@@ -80,7 +71,7 @@ export function enterPits(race, car, square) {
 
 /** Rules where the move into the lane is a dice move that ends at the own box. */
 export function stopsAtBoxOnEntry(rules) {
-  return rules.pit === 'official' || rules.pit === 'box-fixed' || rules.pit === 'enter-fixed';
+  return rules.pit === 'official' || rules.pit === 'enter-fixed';
 }
 
 /** The car stops in its box: tyres back, it leaves next turn (leaveBox). */
@@ -99,8 +90,7 @@ export function playPitTurn(race, car) {
   if (car.state === 'wait') waitInPits(race, car);
   else if (car.state === 'box') leaveBox(race, car);
   else if (car.state === 'lane' && pit === 'timed') leavePits(race, car);
-  else if (car.state === 'lane' && (pit === 'fixed' || pit === 'enter-fixed')) driveLane(race, car);
-  else if (car.state === 'lane' && pit === 'box-fixed' && car.pittedLap === car.laps) driveLane(race, car);
+  else if (car.state === 'lane' && pit === 'enter-fixed') driveLane(race, car);
   else return false;
   return true;
 }
@@ -131,8 +121,8 @@ function restart(race, car) {
 /**
  * The turn after stopping in the box. Slow stop (the bot's choice, while the
  * race reservoir lasts): repairs, waits the turn. Fast stop: black die, 1-10
- * the car moves half the roll (rounded down; with the fixed rule pitSpeed
- * squares, also with box-fixed and enter-fixed), 11-20 it waits the turn. Either way it restarts next turn in at
+ * the car moves half the roll (rounded down; with enter-fixed pitSpeed
+ * squares), 11-20 it waits the turn. Either way it restarts next turn in at
  * most rules.boxExitGear.
  */
 export function leaveBox(race, car) {
@@ -149,7 +139,7 @@ export function leaveBox(race, car) {
   car.maxGear = rules.boxExitGear;
 }
 
-/** Fixed rule: exactly pitSpeed squares a turn, stopping at the own box. */
+/** enter-fixed: exactly pitSpeed squares a turn, stopping at the own box. */
 export function driveLane(race, car) {
   const { track, rules } = race;
   const slots = track.pitSlots;
